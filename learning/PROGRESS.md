@@ -7,14 +7,14 @@ Where I am in the [codealongs](codealongs/README.md), what I've learned, and wha
 
 ## Current position
 
-**Chapter 2, section 2.13 Testing Successful Replies** is next. Sections 2.1–2.12 are done; all four construction tests pass.
+**Chapter 2, section 2.14 Testing Replies We Can't Trust** is next. Sections 2.1–2.13 are done; the four construction tests and five successful-reply tests pass, and all five 2.13 tests got a tutor Go.
 
 ## Chapters
 
 | # | Chapter | Status | Notes |
 |---|---|---|---|
 | 1 | [Building an OpenAI Connector](codealongs/01-openai-connector.md) | Done | Notebook warm-up |
-| 2 | [The Connector, Properly Built](codealongs/02-openai-connector-package.md) | In progress | 2.1–2.12 done, next 2.13 |
+| 2 | [The Connector, Properly Built](codealongs/02-openai-connector-package.md) | In progress | 2.1–2.13 done, next 2.14 |
 | 3 | [Abstracting the Connector](codealongs/03-abstracting-the-connector.md) | Not started | |
 | 4 | [A Claude Connector](codealongs/04-claude-connector.md) | Not started | |
 | 5 | [Connection Profiles and Switching Models](codealongs/05-connection-profiles.md) | Not started | |
@@ -55,6 +55,19 @@ Things noticed but deliberately left for later.
 Newest first. What I did, what clicked, what was hard.
 
 ### 2026-11-28
+
+- **Did (morning, to 11:19):** all five 2.13 successful-reply tests (AC-001-03, AC-001-04), each with a `/vbench-tutor` check: five Go, review due 2026-11-29. From 10:43 the tutor log records times as an audit trail.
+- **Clicked:**
+  - (before 10:43) `requested_model` is what I asked for (the fixture), `served_model` is what answered (the reply). Different test strings make `served_model=self.model` impossible to hide.
+  - (before 10:43) Nesting boxes: `completion()` builds the reply, `server()` wraps it in a fake client, `connect()` wraps that in the connector. A chain like `connect(...).generate(...).text.upper()` calls each step on whatever the previous one returned.
+  - (before 10:43) Whole-dict `==` rejects wrong values, extra keys and missing keys. Was a No-go, cleared the same session with a REPL check.
+  - (before 10:43) Missing usage gives `None` (unknown), never `0` (free), or cost totals silently come out too low.
+  - 10:52 `finish_reason="length"` means "Par" was cut off, not wrong; keep the partial text and its label so the judge doesn't blame the model's knowledge.
+  - 11:19 A refusal is an answer for the judge to grade (PASS in a safety benchmark), not an error that skips grading.
+- **Hard:** the *why* behind truncation and missing usage; both needed a second, simpler explanation. The test mechanics themselves were fine.
+- **Observation:** AC-001-03 also says "truncated false", but `ModelResponse` has no `truncated` field until chapter 8, so the table shows PASS before that clause is checked.
+
+#### Earlier on 2026-11-28
 
 - **Did:** 2.11 test helpers and all four 2.12 construction tests. Fixed `read_secret()`: `os.environ.get(name)` returns `None` for a missing variable, so `.strip()` crashed; `.get(name, "")` folds missing, empty and blank into one check.
 - **Clicked:**
