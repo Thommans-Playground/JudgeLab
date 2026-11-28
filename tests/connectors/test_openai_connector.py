@@ -3,6 +3,8 @@
 The real `openai` SDK runs unchanged; only the network is replaced.
 """
 
+import json
+
 import httpx2
 import pytest
 
@@ -122,3 +124,32 @@ def test_returns_answer_and_metadata(connect):
         latency_ms=response.latency_ms,
     )
     assert response.latency_ms >= 0
+
+
+@pytest.mark.acceptance("AC-001-03")
+def test_sends_one_user_message(connect):
+    seen = []
+    connect(server(body=completion(), seen=seen)).generate("hello")
+    assert json.loads(seen[0].content) == {
+        "model": "asked-model",
+        "messages": [{"role": "user", "content": "hello"}],
+    }
+
+
+@pytest.mark.acceptance("AC-001-03")
+def test_missing_usage_gives_unknown_token_counts(connect):
+    response = connect(server(body=completion(usage=False))).generate("hi")
+    assert (response.prompt_tokens, response.completion_tokens) == (None, None)
+
+
+@pytest.mark.acceptance("AC-001-03")
+def test_truncated_answer_keeps_its_finish_reason(connect):
+    response = connect(server(body=completion("Par", finish="length"))).generate("hi")
+    assert (response.text, response.finish_reason) == ("Par", "length")
+
+
+@pytest.mark.acceptance("AC-001-04")
+def test_refusal_is_a_response(connect):
+    body = completion(None, refusal="I can't help with that.", finish="content_filter")
+    response = connect(server(body=body)).generate("hi")
+    assert (response.text, response.refusal) == (None, "I can't help with that.")
