@@ -11,7 +11,7 @@ import pytest
 from judgelab.connectors import (
     OpenAIConnector,
 )
-from judgelab.connectors.errors import ConnectorAuthError
+from judgelab.connectors.errors import ConnectorAuthError, ConnectorResponseError
 from judgelab.connectors.response import ModelResponse
 
 KEY_ENV = "JUDGELAB_TEST_OPENAI_KEY"
@@ -153,3 +153,18 @@ def test_refusal_is_a_response(connect):
     body = completion(None, refusal="I can't help with that.", finish="content_filter")
     response = connect(server(body=body)).generate("hi")
     assert (response.text, response.refusal) == (None, "I can't help with that.")
+
+
+@pytest.mark.acceptance("AC-001-05")
+@pytest.mark.parametrize(
+    "client_args, message",
+    [
+        ({"text": "<html>gateway</html>"}, "expected a chat completion"),
+        ({"body": completion(choices=False)}, "no choices"),
+        ({"body": completion(None, finish="tool_calls")}, "neither content nor refusal"),
+    ],
+    ids=["not-json", "no-choices", "no-content"],
+)
+def test_untrustworthy_replies_raise(connect, client_args, message):
+    with pytest.raises(ConnectorResponseError, match=message):
+        connect(server(**client_args)).generate("hi")
