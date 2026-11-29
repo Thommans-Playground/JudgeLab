@@ -11,7 +11,14 @@ import pytest
 from judgelab.connectors import (
     OpenAIConnector,
 )
-from judgelab.connectors.errors import ConnectorAuthError, ConnectorResponseError
+from judgelab.connectors.errors import (
+    ConnectorAuthError,
+    ConnectorQuotaError,
+    ConnectorRateLimitError,
+    ConnectorRequestError,
+    ConnectorResponseError,
+    ConnectorUnavailableError,
+)
 from judgelab.connectors.response import ModelResponse
 
 KEY_ENV = "JUDGELAB_TEST_OPENAI_KEY"
@@ -168,3 +175,57 @@ def test_refusal_is_a_response(connect):
 def test_untrustworthy_replies_raise(connect, client_args, message):
     with pytest.raises(ConnectorResponseError, match=message):
         connect(server(**client_args)).generate("hi")
+
+
+# --- failures --------------------------------------------------------------------------
+
+
+@pytest.mark.acceptance("AC-001-06")
+@pytest.mark.parametrize(
+    "status, code, expected",
+    [
+        (401, "invalid_api_key", ConnectorAuthError),
+        (403, None, ConnectorAuthError),
+        (402, None, ConnectorQuotaError),
+        (429, "credit_balance_exhausted", ConnectorQuotaError),
+        (429, "project_spend_limit_exceeded", ConnectorQuotaError),
+        (429, None, ConnectorRateLimitError),
+        (429, "slow_down", ConnectorRateLimitError),
+        (500, None, ConnectorUnavailableError),
+        (503, "server_is_overloaded", ConnectorUnavailableError),
+        (400, None, ConnectorRequestError),
+        (404, "model_not_found", ConnectorRequestError),
+    ],
+)
+def test_http_errors_are_translated(connect, status, code, expected):
+    with pytest.raises(expected) as caught:
+        connect(server(status, body=error_body(code))).generate("hi")
+    assert caught.value.status_code == status
+    assert caught.value.request_id == "req_1"
+
+
+@pytest.mark.acceptance("AC-001-06")
+@pytest.mark.parametrize(
+    "exception, message",
+    [(httpx2.ReadTimeout, "timed out"), (httpx2.ConnectError, "connection failed")],
+)
+def test_network_failures_are_unavailable(connect, exception, message):
+    client = server(raises=lambda request: exception("boom", request=request))
+    with pytest.raises(ConnectorUnavailableError, match=message):
+        connect(client).generate("hi")
+
+
+@pytest.mark.acceptance("AC-001-07")
+def test_no_hidden_retries(connect):
+    seen = []
+    with pytest.raises(ConnectorUnavailableError):
+        connect(server(500, body=error_body(), seen=seen)).generate("hi")
+    assert len(seen) == 1
+
+
+@pytest.mark.acceptance("AC-001-08")
+def test_errors_never_contain_the_key(connect):
+    with pytest.raises(ConnectorAuthError) as caught:
+        connect(server(401, body=error_body("invalid_api_key"))).generate("hi")
+    assert SECRET[:7] not in str(caught.value)
+    assert "invalid_api_key" in str(caught.value)
