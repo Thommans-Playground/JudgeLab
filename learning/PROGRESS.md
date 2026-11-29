@@ -60,6 +60,15 @@ Newest first. What I did, what clicked, what was hard.
 - **Clicked:** 08:03 a reply's shape: `choices` is the list of answers (we take the first), `content` is the answer text, `refusal` is filled instead when the model declines. Row 3 raises because both are empty, not because of `finish_reason`, which only says why the model stopped.
 - **Hard:** 08:03 `match=` checks the error's words as well as its type, so each row proves which guard fired. Rusty this morning.
 - **Clicked:** 08:12 retried the same morning: Go. Rewording a guard's message fails only the row expecting those words ("Regex pattern did not match"), even though the error type is still right.
+- **Did:** 2.15 test 1 `test_http_errors_are_translated` (AC-001-06, 11 rows). Tutor at 08:29: Go, review 2026-11-30.
+- **Clicked:** 08:29 `translate_error` is an anti-corruption layer: OpenAI's errors become JudgeLab's five kinds, and the kind decides whether a run stops (auth, quota) or carries on. The quota check reads the short `code`, never the free-text message. `caught.value` is the raised error, and its `status_code`/`request_id` are copied across from the SDK error via `**kwargs`. A sibling error class (rate limit instead of quota) escapes `pytest.raises` and fails the test.
+- **Did:** 2.15 test 2 `test_network_failures_are_unavailable` (AC-001-06, 2 rows). Tutor: Go, review 2026-11-30.
+- **Clicked:** network failures are still translation (the SDK's connection errors become `ConnectorUnavailableError`), but no response means no status, so the test checks the words. An error no rung catches falls to the catch-all `ConnectorResponseError` at the end of `translate_error`.
+- **Did:** 2.15 test 3 `test_no_hidden_retries` (AC-001-07). Tutor: No-go, review 2026-11-30.
+- **Clicked:** the model can't retry; only our side (the SDK) can resend, and the fake server's `seen` counts exactly what we sent. `max_retries=1` means 2 requests, so `assert 2 == 1`. 4xx means our request is wrong (retrying won't help), 5xx means the server broke (might be temporary), and a connection error means no answer at all.
+- **Hard:** joining "the SDK only retries 5xx" to "so the test must use a 500": with a 400 the test would pass even with retries on. A test that can't fail proves nothing.
+- **Clicked:** retried the same morning: Go. A 500 is retryable, so it's the only status that can expose a hidden retry. And the connector's `= 0` default only works because it's passed on to `OpenAI(...)`; drop that line and the SDK's own default of 2 applies (3 requests).
+- **Thought about:** ownership in agentic coding: authorship (who typed it) is not ownership (who can explain, change and answer for it). Owning the acceptance criteria and tests is what gives authority over the code.
 
 ### 2026-11-28
 
