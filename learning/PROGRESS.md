@@ -68,6 +68,8 @@ Newest first. What I did, what clicked, what was hard.
 - **Clicked:** the model can't retry; only our side (the SDK) can resend, and the fake server's `seen` counts exactly what we sent. `max_retries=1` means 2 requests, so `assert 2 == 1`. 4xx means our request is wrong (retrying won't help), 5xx means the server broke (might be temporary), and a connection error means no answer at all.
 - **Hard:** joining "the SDK only retries 5xx" to "so the test must use a 500": with a 400 the test would pass even with retries on. A test that can't fail proves nothing.
 - **Clicked:** retried the same morning: Go. A 500 is retryable, so it's the only status that can expose a hidden retry. And the connector's `= 0` default only works because it's passed on to `OpenAI(...)`; drop that line and the SDK's own default of 2 applies (3 requests).
+- **Did:** 2.15 test 4 `test_errors_never_contain_the_key` (AC-001-08), taught after writing. Tutor check paused for a break, picking up 2026-11-30. Open: assert 1 keeps the message safe (no key), assert 2 keeps it useful (the code is still there).
+- **Hard:** burned out by test 4 after four tests and five quizzes in one morning. Fewer quizzes per session next time.
 - **Thought about:** ownership in agentic coding: authorship (who typed it) is not ownership (who can explain, change and answer for it). Owning the acceptance criteria and tests is what gives authority over the code.
 
 ### 2026-11-28
