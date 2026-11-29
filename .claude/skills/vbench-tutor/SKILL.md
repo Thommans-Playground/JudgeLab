@@ -57,6 +57,8 @@ Then ask **one new question** on the same idea (different wording, or a differen
 
 Then append one row per test to `learning/tutor-log.md` (create it from the header in Step 6 if missing):
 
+- **Date** is the local date and time the verdict was given, `YYYY-MM-DD HH:MM` (from `date "+%Y-%m-%d %H:%M"`), so the log reads as an audit trail of the learning journey.
+- At the end of a session, add what clicked, what was hard and any observations to today's entry in the Journal of `learning/PROGRESS.md`, each tagged with its time.
 - **Next review** follows the Learning Protocol schedule of 1, 3, 7, 14 and 30 days. A test's first Go is due again in 1 day. Each later Go moves to the next interval after the previous one (1 → 3 → 7 → 14 → 30, and stays at 30). A No-go is due in 1 day and restarts the schedule.
 - A review session asks fresh questions. For the prediction, use a different break from last time when one exists.
 
@@ -71,7 +73,7 @@ Results of vbench-tutor sessions. One row per test per session; the latest row f
 
 | Date | Test | Criterion | Purpose | Mapping | Prediction | Result | Gap or note | Next review |
 |---|---|---|---|---|---|---|---|---|
-| 2026-11-28 | test_environment_defaults_have_no_effect | AC-001-02 | got it | partly → got it | got it | Go | mixed up which assert caught the key | 2026-11-29 |
+| 2026-11-28 10:43 | test_environment_defaults_have_no_effect | AC-001-02 | got it | partly → got it | got it | Go | mixed up which assert caught the key | 2026-11-29 |
 ```
 
 Close the session with the verdicts in one short table and the next review date.

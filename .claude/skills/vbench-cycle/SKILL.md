@@ -27,25 +27,30 @@ uv run pytest -q --color=no
 ```
 and read: the use case `README.md` (its Slices table: tasks, criteria, status), `plans/` in the use case folder, `diagrams/as-built/`, the requirements whose Verified by lists this use case's criteria, the ontology terms its criteria use, and `learning/tutor-log.md`.
 
-Report the V, top to bottom, one line per level, with ✅ / ⚠ / ❌ and the reason:
+Report the V as a numbered table, one row per step of [docs/design.md](../../../docs/design.md) "How the design was derived", top to bottom, with ✅ / ⚠ / ❌ and the reason. The left side is the artefact; the right side is the check opposite it in the V and its result. Then number the slices in the same way:
 
 ```markdown
-# V trace: UC-001 Configure model connections, <date>
+# V trace: UC-001 Configure model connections, <YYYY-MM-DD HH:MM>
 
-| Level | State | Detail |
-|---|---|---|
-| Requirements | ✅ | REQ-003, 004, 005, 012, 013 list UC-001 criteria |
-| Use case and criteria | ✅ | 22 criteria; docids check clean |
-| Ontology and domain | ⚠ | "base URL" used in AC-001-15 has no ontology entry |
-| Architecture | ✅ | archcheck: 0 violations |
-| Analysis and design | ⚠ | 4 diagrams; no as-built yet |
+| # | Step | Artefact (left side) | State | Checked by (right side) | Result |
+|---|---|---|---|---|---|
+| 1 | Requirements | REQ-003, 004, 005, 012, 013; 22 criteria in UC-001.feature | ✅ | Acceptance tests | 9/22 PASS |
+| 2 | Ubiquitous language | ontology terms used by the criteria | ⚠ | Review: every noun has a concept | "base URL" (AC-001-15) has no entry |
+| 3 | Strategic DDD | owning bounded context: model-access | ✅ | Review: one owning context per concept | — |
+| 4 | Tactical DDD = OOAD analysis | analysis.md, 2 analysis diagrams | ✅ | Review against the flows | not run (trace only) |
+| 5 | Architecture | hexagon, ADR-001 | ✅ | archcheck; contract tests | 0 violations; contract tests not yet written |
+| 6 | OOAD design | design.md, 2 design diagrams | ⚠ | As-built diagrams (ADR-002) | no as-built yet |
+| 7 | Code | src/judgelab/connectors/ | ✅ | Unit tests | 11 passed |
 
-| Slice | Delivers | Plan | Code (table) | QA | Tutor | Stage |
-|---|---|---|---|---|---|---|
-| T-001-03 | AC-001-01 … 10 | none | 3/10 PASS | not run | 0 Go | TDD (no plan) |
+| # | Slice | Delivers | Plan | Code (table) | QA | Tutor | Stage |
+|---|---|---|---|---|---|---|---|
+| 1 | T-001-01 | AC-001-… | none | 0/4 PASS | not run | 0 Go | not started |
+| 2 | T-001-03 | AC-001-01 … 10 | none | 3/10 PASS | not run | 5 Go | TDD (no plan) |
 
 **Next:** <the one slice to move, and the command>
 ```
+
+A review that mode 1 doesn't run (steps 2–4) shows its evidence-based state and "not run (trace only)" in Result, unless a mechanical check settles it.
 
 Mark a level ⚠ only with evidence. Keep each detail to one line.
 
