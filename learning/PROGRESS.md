@@ -7,14 +7,14 @@ Where I am in the [codealongs](codealongs/README.md), what I've learned, and wha
 
 ## Current position
 
-**Chapter 2, section 2.14 Testing Replies We Can't Trust** is next. Sections 2.1–2.13 are done; the four construction tests and five successful-reply tests pass, and all five 2.13 tests got a tutor Go.
+**Chapter 2, section 2.15 Testing Failures** is next. Sections 2.1–2.14 are done; the construction, successful-reply and untrustworthy-reply tests pass, and each has a tutor Go.
 
 ## Chapters
 
 | # | Chapter | Status | Notes |
 |---|---|---|---|
 | 1 | [Building an OpenAI Connector](codealongs/01-openai-connector.md) | Done | Notebook warm-up |
-| 2 | [The Connector, Properly Built](codealongs/02-openai-connector-package.md) | In progress | 2.1–2.13 done, next 2.14 |
+| 2 | [The Connector, Properly Built](codealongs/02-openai-connector-package.md) | In progress | 2.1–2.14 done, next 2.15 |
 | 3 | [Abstracting the Connector](codealongs/03-abstracting-the-connector.md) | Not started | |
 | 4 | [A Claude Connector](codealongs/04-claude-connector.md) | Not started | |
 | 5 | [Connection Profiles and Switching Models](codealongs/05-connection-profiles.md) | Not started | |
@@ -53,6 +53,13 @@ Things noticed but deliberately left for later.
 ## Journal
 
 Newest first. What I did, what clicked, what was hard.
+
+### 2026-11-29
+
+- **Did:** wrote the 2.14 test `test_untrustworthy_replies_raise` (AC-001-05, three rows, all pass). Tutor check at 08:03: No-go; retried at 08:12: Go, review 2026-11-30.
+- **Clicked:** 08:03 a reply's shape: `choices` is the list of answers (we take the first), `content` is the answer text, `refusal` is filled instead when the model declines. Row 3 raises because both are empty, not because of `finish_reason`, which only says why the model stopped.
+- **Hard:** 08:03 `match=` checks the error's words as well as its type, so each row proves which guard fired. Rusty this morning.
+- **Clicked:** 08:12 retried the same morning: Go. Rewording a guard's message fails only the row expecting those words ("Regex pattern did not match"), even though the error type is still right.
 
 ### 2026-11-28
 
