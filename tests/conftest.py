@@ -7,7 +7,8 @@ Mark a test with the use-case acceptance criteria it verifies:
 
 After every run, pytest prints every criterion defined in the use cases
 (docs/usecases/UC-*/*.feature, one Gherkin Scenario per criterion, tagged
-@AC-001-01), grouped by use case, with its status in that run.
+@AC-001-01), grouped by use case, with its status in that run. A failing
+criterion also shows its Given/When/Then steps, to see which clause broke.
 """
 
 import re
@@ -19,6 +20,7 @@ import pytest
 USECASES_DIR = Path(__file__).resolve().parents[1] / "docs" / "usecases"
 TAG = re.compile(r"@(AC-\d{3}-\d{2,})")
 SCENARIO = re.compile(r"^\s*Scenario(?: Outline)?:\s*(.*)")
+STEP = re.compile(r"^\s*(Given|When|Then|And|But)\b")
 RESULTS = pytest.StashKey[dict]()
 STATUS_ORDER = ("PASS", "FAIL", "skipped", "not tested")
 STATUS_COLORS = {
@@ -46,17 +48,18 @@ def pytest_runtest_makereport(item, call):
     return report
 
 
-def defined_criteria() -> dict[str, dict[str, str]]:
-    """{use case heading: {criterion id: description}}, in use-case order.
+def defined_criteria() -> dict[str, dict[str, tuple[str, list[str]]]]:
+    """{use case heading: {criterion id: (description, steps)}}, in use-case order.
 
     A criterion is an @AC-... tag; its description is the title of the
-    Scenario that follows the tag. Scenarios tagged @retired are left out.
+    Scenario that follows the tag, and its steps are that Scenario's
+    Given/When/Then lines. Scenarios tagged @retired are left out.
     """
     usecases = {}
     for feature in sorted(USECASES_DIR.glob("UC-*/*.feature")):
         heading = feature.parent.name
         criteria = {}
-        tagged, retired = [], False
+        tagged, retired, steps = [], False, []
         for line in feature.read_text(encoding="utf-8").splitlines():
             if line.startswith("Feature:"):
                 heading = line.removeprefix("Feature:").strip()
@@ -64,10 +67,13 @@ def defined_criteria() -> dict[str, dict[str, str]]:
                 tagged += TAG.findall(line)
                 retired = retired or "@retired" in line.split()
             elif match := SCENARIO.match(line):
+                steps = []
                 if not retired:
                     for criterion in tagged:
-                        criteria[criterion] = match.group(1).strip()
+                        criteria[criterion] = (match.group(1).strip(), steps)
                 tagged, retired = [], False
+            elif STEP.match(line):
+                steps.append(line.strip())
         usecases[heading] = criteria
     return usecases
 
@@ -106,8 +112,11 @@ def pytest_terminal_summary(terminalreporter, config):
         passing = sum(status == "PASS" for status in statuses.values())
         write(heading, bold=True)
         write(f"  ({passing}/{len(criteria)} passing)\n")
-        for criterion, description in criteria.items():
+        for criterion, (description, steps) in criteria.items():
             criterion_line(statuses[criterion], criterion, description[:60])
+            if statuses[criterion] == "FAIL":
+                for step in steps:
+                    write(f"{'':15}{step}\n", red=True)
     for criterion in undefined:
         description = "(marked on a test but not defined in any use case)"
         criterion_line(status_of(results[criterion]), criterion, description)
