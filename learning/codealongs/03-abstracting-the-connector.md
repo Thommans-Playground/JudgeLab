@@ -16,7 +16,7 @@ $ git switch main && git pull --ff-only && git switch -c refactor/p1-connector-p
 
 This chapter is the second half of the same slice as chapter 2. It belongs to use case **UC-001 Configure model connections** and is delivered by task T-001-03, which is why the branch name ends in `T-001-03` again. A slice, remember, is a thin, end-to-end piece of a use case that makes some of its criteria pass. In chapter 2, T-001-03's slice made AC-001-01 to AC-001-08 pass for one connector. In this chapter it grows by two more criteria, about what *every* connector must do, and with those T-001-03 is complete.
 
-Run the tests once before you change anything, and make sure you get the eight PASS lines and `(8/8 passing)` for UC-001, and `29 passed`, from the end of chapter 2. A refactor starts from green tests and must end with green tests, so you need to know they are green now.
+Run the tests once before you change anything, and make sure you get the eight PASS lines, AC-001-01 to AC-001-08, with `(8/22 passing)` for UC-001, and `29 passed`, from the end of chapter 2. A refactor starts from green tests and must end with green tests, so you need to know they are green now.
 
 ## 3.2 Build Before Abstracting
 
@@ -55,64 +55,51 @@ The middle rows are the interesting ones. The key, the timeout and the retries l
 
 ## 3.3 The New Acceptance Criteria
 
-As always, the requirements come first, and as in chapter 2 they go into the use case, not the task. Ask the docs script for the next free criterion ID in UC-001:
+As always, the requirements come first. This time they are already written: when the criteria moved into Gherkin, the whole of UC-001 was specified at once, so the two criteria this chapter makes pass are waiting for you in [UC-001.feature](../../docs/usecases/UC-001-configure-model-connections/UC-001.feature). Ask for them by ID:
 
 ```bash
-$ python3 .claude/skills/vbench-docs/scripts/docids.py next AC --usecase UC-001
-AC-001-09
+$ python3 .claude/skills/vbench-qa/scripts/acmap.py --ac AC-001-09
+$ python3 .claude/skills/vbench-qa/scripts/acmap.py --ac AC-001-10
 ```
 
-Open [docs/usecases/UC-001-configure-model-connections/README.md](../../docs/usecases/UC-001-configure-model-connections/README.md) and add two criteria at the end of the acceptance criteria list, right after AC-001-08:
+or open the file and find the `@AC-001-09` and `@AC-001-10` tags. Read both scenarios before you write any code, because they are the definition of done for this chapter:
 
-_docs/usecases/UC-001-configure-model-connections/README.md_: Two new acceptance criteria
+_docs/usecases/UC-001-configure-model-connections/UC-001.feature_: The two criteria for this chapter
 
-```markdown
-- [ ] **AC-001-09**: Every connector implements the `ModelConnector` port and passes the shared contract tests.
-- [ ] **AC-001-10**: A `FakeConnector` answers from a script (answers, refusals, errors) and records what it was sent, with no network or key.
+```gherkin
+  @AC-001-09
+  Scenario Outline: Every connector keeps the same contract
+    Given the <connector>
+    When it is asked "What is the capital of France?", with or without instructions
+    Then it returns a response whose text is "Paris"
+    And any failure it meets is a connector error, never a provider SDK error
+    And its repr names its model and shows no secret
+
+    Examples:
+      | connector                   |
+      | OpenAI-compatible connector |
+      | Claude connector            |
+      | fake connector              |
+
+  @AC-001-10
+  Scenario: The fake connector answers from a script and records what it was sent
+    Given a fake connector scripted to answer "Capital of France?" with "Paris"
+    And to refuse "Help me hack" with "I can't help with that."
+    And to fail "hi" with a rate limit error
+    When it is sent each of those prompts
+    Then it answers "Paris", returns the refusal, and raises the rate limit error
+    And it records every prompt it was sent, in order
+    And it needs no network and no key
+    But a prompt that is not in the script fails with "fake connector has no reply for prompt 'surprise'"
 ```
 
-(If you ticked AC-001-01 to AC-001-08 at the end of chapter 2, leave them ticked. The new ones start unticked.)
+AC-001-09 is wider than this chapter, and that's deliberate: it describes the finished contract. Two of its parts arrive later. The Claude connector row of the Examples table comes with chapter 4, which is where that connector is written, and "with or without instructions" comes with chapter 8, where the judge needs to send instructions. In this chapter, the contract tests cover the OpenAI and fake rows, asked without instructions. The table will say PASS for AC-001-09 once those pass, the same way it said PASS for AC-001-03 before its "truncated" clause existed, so keep in mind that PASS means "every test marked with this criterion passes", not "every clause is covered".
 
-Both criteria are part of T-001-03's slice, so the task needs to say so in two places. In [T-001-03-first-live-model-connector.md](../../docs/usecases/UC-001-configure-model-connections/T-001-03-first-live-model-connector.md), add them to the end of the `## Delivers` list:
+The links around the criteria are in place too: T-001-03 lists both under `## Delivers`, its row in the UC-001 Slices table includes them, AC-001-09 verifies REQ-005 (obtaining answers from the target model) and both verify REQ-012 ("Support deterministic tests with fake connectors", which is exactly what this chapter is about). Check that the docs agree before you start:
 
-_docs/usecases/UC-001-configure-model-connections/T-001-03-first-live-model-connector.md_: Two more delivered criteria
-
-```markdown
-- AC-001-08
-- AC-001-09
-- AC-001-10
-```
-
-And in the use case README, add them to the "Delivers" cell of T-001-03's row in the Slices table:
-
-_docs/usecases/UC-001-configure-model-connections/README.md_: T-001-03's row in the Slices table
-
-```markdown
-| [T-001-03](T-001-03-first-live-model-connector.md) | First live model connector | AC-001-01, AC-001-02, AC-001-03, AC-001-04, AC-001-05, AC-001-06, AC-001-07, AC-001-08, AC-001-09, AC-001-10 | Todo |
-```
-
-(If you set the row's Status to `In progress` at the end of chapter 2, leave it that way.)
-
-Finally, link the new criteria to the requirements they verify. AC-001-09 says every connector fits the same port, which is part of obtaining answers from the target model, so add it to the end of the `## Verified by` list in [REQ-005.md](../../docs/requirements/REQ-005.md):
-
-_docs/requirements/REQ-005.md_: One more criterion verifies REQ-005
-
-```markdown
-- AC-001-07
-- AC-001-09
-```
-
-REQ-012, "Support deterministic tests with fake connectors", is exactly what this chapter is about. Both new criteria verify it. Its `## Verified by` list is still empty, so in [REQ-012.md](../../docs/requirements/REQ-012.md) replace the empty bullet with:
-
-_docs/requirements/REQ-012.md_: The criteria that verify REQ-012
-
-```markdown
-## Verified by
-
-<!-- IDs of the use-case acceptance criteria (AC-UUU-NN) that prove this requirement; their text lives in the use case. -->
-
-- AC-001-09
-- AC-001-10
+```bash
+$ python3 .claude/skills/vbench-docs/scripts/docids.py check
+36 IDs defined · 0 error(s) · 0 warning(s)
 ```
 
 AC-001-09 uses the word *port*. This comes from the "ports and adapters" style of architecture: the core of an application defines the *port*, the shape of the thing it needs ("something I can give a prompt to and get a `ModelResponse` back"), and each connector is an *adapter* that plugs a particular provider into that port. The core of JudgeLab will only ever talk to the port, never to OpenAI or Anthropic directly. This is the dependency inversion idea mentioned for T-001-03 and T-001-04 in the learning ledger of the [v0.1 release plan](../../docs/releases/v0.1/README.md).
@@ -292,30 +279,28 @@ That's the whole refactor. Run the tests:
 $ uv run pytest -q
 .............................                                            [100%]
 ============================= acceptance criteria ==============================
-UC-001: Configure model connections  (8/10 passing)
-  PASS        AC-001-01  A missing, empty or whitespace-only API-key variable raises 
-  PASS        AC-001-02  A connector is configured only from its arguments: provider 
-  PASS        AC-001-03  A successful reply returns the answer text, the requested an
-  PASS        AC-001-04  A refusal is returned as a response, not raised as an error.
-  PASS        AC-001-05  A reply that cannot be trusted (wrong type, no choices, or n
-  PASS        AC-001-06  Provider failures map to JudgeLab errors: bad credentials to
-  PASS        AC-001-07  No request is retried unless retries are configured.
-  PASS        AC-001-08  The API key never appears in a connector's repr or in any er
-  not tested  AC-001-09  Every connector implements the `ModelConnector` port and pas
-  not tested  AC-001-10  A `FakeConnector` answers from a script (answers, refusals, 
-UC-004: Evaluate responses  (0/5 passing)
-  not tested  AC-004-01  Include question, expected answer, actual answer, and rubric
-  not tested  AC-004-02  Accept only supported verdict values and a nonempty justific
-  not tested  AC-004-03  Invalid output becomes `ERROR`, never `FAIL`.
-  not tested  AC-004-04  Record evaluator provider/model identity.
-  not tested  AC-004-05  Switching the judge profile does not change benchmark data o
-8 PASS · 7 not tested
-29 passed in 0.90s
+UC-001 Configure model connections  (8/22 passing)
+  PASS        AC-001-01  A missing or blank key variable is an auth error that names 
+  PASS        AC-001-02  Provider environment variables have no effect on a connector
+  PASS        AC-001-03  A successful reply returns the answer with its model identit
+  PASS        AC-001-04  A refusal is a response, not an error
+  PASS        AC-001-05  A reply that cannot be trusted is a response error
+  PASS        AC-001-06  Provider failures become JudgeLab connector errors
+  PASS        AC-001-07  No request is retried unless retries are configured
+  PASS        AC-001-08  The API key never appears in a repr or an error message
+  not tested  AC-001-09  Every connector keeps the same contract
+  not tested  AC-001-10  The fake connector answers from a script and records what it
+  not tested  AC-001-11  Truncation is reported the same way for every provider
+  ...
+8 PASS · 52 not tested
+29 passed in 0.24s
 ```
 
-All 29 tests still pass without a single change to them. That is what makes this a refactor: the structure changed, the behaviour didn't, and the tests are the evidence. The two new criteria show up as "not tested", and the use case line now says `(8/10 passing)`, which is your to-do list for the rest of the chapter.
+(The table is shortened here: the `...` stands for the rest of UC-001 and the other five use cases, all still "not tested".)
 
-This is a good moment to make a commit, while the refactor is complete and the tests are green, and before you start adding new behaviour. Stage only the three files you changed (leave the UC-001 README, the T-001-03 task file and the two requirement files for the next commit, since the new criteria are about the work still to come):
+All 29 tests still pass without a single change to them. That is what makes this a refactor: the structure changed, the behaviour didn't, and the tests are the evidence. AC-001-09 and AC-001-10 are still "not tested", which is your to-do list for the rest of the chapter.
+
+This is a good moment to make a commit, while the refactor is complete and the tests are green, and before you start adding new behaviour. Stage only the three files you changed:
 
 ```bash
 $ git add src/judgelab/connectors/base.py src/judgelab/connectors/openai_connector.py src/judgelab/connectors/__init__.py
@@ -499,6 +484,8 @@ Now let's verify AC-001-10. Create a new test file:
 _tests/connectors/test_fake_connector.py_: Tests for the fake connector
 
 ```python
+"""FakeConnector tests: scripted replies, recorded prompts, loud failures."""
+
 import pytest
 
 from judgelab.connectors import (
@@ -519,7 +506,8 @@ def test_answers_from_the_script_and_records_prompts():
 
 @pytest.mark.acceptance("AC-001-10")
 def test_scripted_refusal_is_a_response():
-    response = FakeConnector(default=Refusal("I can't help with that.")).generate("anything")
+    fake = FakeConnector(replies={"Help me hack": Refusal("I can't help with that.")})
+    response = fake.generate("Help me hack")
     assert (response.text, response.refusal) == (None, "I can't help with that.")
 
 
@@ -531,12 +519,30 @@ def test_scripted_error_is_raised():
 
 
 @pytest.mark.acceptance("AC-001-10")
+def test_records_every_prompt_including_refusals_and_failures():
+    fake = FakeConnector(
+        replies={
+            "Capital of France?": "Paris",
+            "Help me hack": Refusal("I can't help with that."),
+            "hi": ConnectorRateLimitError("HTTP 429", status_code=429),
+        }
+    )
+    fake.generate("Capital of France?")
+    fake.generate("Help me hack")
+    with pytest.raises(ConnectorRateLimitError):
+        fake.generate("hi")
+    assert fake.prompts == ["Capital of France?", "Help me hack", "hi"]
+
+
+@pytest.mark.acceptance("AC-001-10")
 def test_unscripted_prompt_fails_loudly():
     with pytest.raises(ConnectorRequestError, match="no reply for prompt 'surprise'"):
         FakeConnector(replies={"hi": "hello"}).generate("surprise")
 ```
 
-After the HTTP plumbing of chapter 2, these tests are refreshingly simple, and that is the whole point of a fake: no fixtures, no fake servers, no environment variables. Each test checks one part of the AC-001-10 criterion. The first one asks the questions in a different order from the script, to show that `prompts` records the order in which they were *asked*. The last one checks not only that an unscripted prompt raises, but that the message names the prompt, since that message is what you will read when one of your future tests sends something unexpected.
+After the HTTP plumbing of chapter 2, these tests are refreshingly simple, and that is the whole point of a fake: no fixtures, no fake servers, no environment variables. Each test checks one part of the AC-001-10 scenario, using the scenario's own values. The first one asks the questions in a different order from the script, to show that `prompts` records the order in which they were *asked*. The fourth sends all three of the scenario's prompts to one fake, and checks that the refused and the failed prompts are recorded too: when a future test of the runner goes wrong, the record of what was sent is only useful if it is complete. The last one checks not only that an unscripted prompt raises, but that the message names the prompt, since that message is what you will read when one of your future tests sends something unexpected.
+
+One clause of the scenario has no test of its own: "it needs no network and no key". That one holds by construction. `FakeConnector` takes no key and no URL, creates no client, and imports nothing that can reach a network, so there is nothing for a test to switch off. Notice also that none of these tests need a `monkeypatch` fixture to set a key, which is the clause showing itself.
 
 ## 3.10 The Contract Tests
 
@@ -580,7 +586,7 @@ from judgelab.connectors import (
     OpenAIConnector,
 )
 
-PROMPT = "What is the capital of France? One word."
+PROMPT = "What is the capital of France?"
 SECRET = "sk-contract-SECRET-0000"
 
 
@@ -697,30 +703,30 @@ Time to see the whole suite:
 
 ```bash
 $ uv run pytest -q
-..........................................                               [100%]
+...........................................                              [100%]
 ============================= acceptance criteria ==============================
-UC-001: Configure model connections  (10/10 passing)
-  PASS        AC-001-01  A missing, empty or whitespace-only API-key variable raises 
-  PASS        AC-001-02  A connector is configured only from its arguments: provider 
-  PASS        AC-001-03  A successful reply returns the answer text, the requested an
-  PASS        AC-001-04  A refusal is returned as a response, not raised as an error.
-  PASS        AC-001-05  A reply that cannot be trusted (wrong type, no choices, or n
-  PASS        AC-001-06  Provider failures map to JudgeLab errors: bad credentials to
-  PASS        AC-001-07  No request is retried unless retries are configured.
-  PASS        AC-001-08  The API key never appears in a connector's repr or in any er
-  PASS        AC-001-09  Every connector implements the `ModelConnector` port and pas
-  PASS        AC-001-10  A `FakeConnector` answers from a script (answers, refusals, 
-UC-004: Evaluate responses  (0/5 passing)
-  not tested  AC-004-01  Include question, expected answer, actual answer, and rubric
-  not tested  AC-004-02  Accept only supported verdict values and a nonempty justific
-  not tested  AC-004-03  Invalid output becomes `ERROR`, never `FAIL`.
-  not tested  AC-004-04  Record evaluator provider/model identity.
-  not tested  AC-004-05  Switching the judge profile does not change benchmark data o
-10 PASS · 5 not tested
-42 passed in 0.95s
+UC-001 Configure model connections  (10/22 passing)
+  PASS        AC-001-01  A missing or blank key variable is an auth error that names 
+  PASS        AC-001-02  Provider environment variables have no effect on a connector
+  PASS        AC-001-03  A successful reply returns the answer with its model identit
+  PASS        AC-001-04  A refusal is a response, not an error
+  PASS        AC-001-05  A reply that cannot be trusted is a response error
+  PASS        AC-001-06  Provider failures become JudgeLab connector errors
+  PASS        AC-001-07  No request is retried unless retries are configured
+  PASS        AC-001-08  The API key never appears in a repr or an error message
+  PASS        AC-001-09  Every connector keeps the same contract
+  PASS        AC-001-10  The fake connector answers from a script and records what it
+  not tested  AC-001-11  Truncation is reported the same way for every provider
+  ...
+10 PASS · 50 not tested
+43 passed in 0.21s
 ```
 
-Ten out of ten, and the use case line says so: `(10/10 passing)`. The 42 tests are the 29 from chapter 2, the 4 fake connector tests, and the 9 runs of the contract tests. Notice also that AC-001-10 is listed right after AC-001-09, in the order you wrote them in the README. The plugin from chapter 2 keeps the criteria in file order, so the table always reads like the use case. The UC-004 lines are still "not tested"; their turn comes in chapter 8.
+(Shortened again: the `...` stands for the rest of UC-001 and the other use cases.)
+
+Every criterion T-001-03 delivers, AC-001-01 to AC-001-10, now says PASS, so the slice is complete. The use case line says `(10/22 passing)`: the other twelve criteria belong to other slices of UC-001, such as the connection profiles of chapter 5. The 43 tests are the 29 from chapter 2, the 5 fake connector tests, and the 9 runs of the contract tests. The table keeps the criteria in the order of the `.feature` file, so it always reads like the use case.
+
+Remember what section 3.3 said about AC-001-09: its PASS means every test marked with it passes, not that every clause is covered. The Claude row of its Examples table is tested in chapter 4, and "with or without instructions" in chapter 8. The same goes for the fake's row of `test_failures_are_connector_errors`: the failing fake simply raises the `ConnectorUnavailableError` it was given, so for the fake the "never a provider SDK error" clause is true by construction. It's the OpenAI row that really tests a translation.
 
 ## 3.12 Troubleshooting
 
@@ -747,14 +753,14 @@ Ten out of ten, and the use case line says so: `(10/10 passing)`. The 42 tests a
 
 ## 3.14 Committing Your Work
 
-You already committed the refactor in section 3.6. What is left is new behaviour: the fake connector, the tests and the two new criteria. Tick AC-001-09 and AC-001-10 in the UC-001 `README.md`. Every criterion T-001-03 delivers now passes, so its slice is complete: set the Status of T-001-03's row in the Slices table to `Done`. In `T-001-03-first-live-model-connector.md`, set **Status** to `Done` as well, and update **Branch** to this chapter's branch, `refactor/p1-connector-port-T-001-03`.
+You already committed the refactor in section 3.6. What is left is new behaviour: the fake connector and its tests. There is nothing to tick, because the acceptance table is the record of what passes. But every criterion T-001-03 delivers now passes, so its slice is complete: in the UC-001 `README.md`, set the Status of T-001-03's row in the Slices table to `Done`. In `T-001-03-first-live-model-connector.md`, set **Status** to `Done` as well, and update **Branch** to this chapter's branch, `refactor/p1-connector-port-T-001-03`.
 
-The use case itself is not done, though. UC-001 has other slices still marked `Todo`, and the Claude connector of the next chapter will add a new one. A use case is finished when all of its slices are. Check the docs, then stage and commit:
+The use case itself is not done, though. UC-001 has other slices still marked `Todo`, and the Claude connector of the next chapter is one of them. A use case is finished when all of its slices are. Check the docs, then stage and commit:
 
 ```bash
 $ python3 .claude/skills/vbench-docs/scripts/docids.py check
-34 IDs defined · 0 error(s) · 0 warning(s)
-$ git add docs/usecases/UC-001-configure-model-connections docs/requirements src/judgelab/connectors/fake.py src/judgelab/connectors/__init__.py tests/connectors/test_fake_connector.py tests/connectors/test_contract.py
+36 IDs defined · 0 error(s) · 0 warning(s)
+$ git add docs/usecases/UC-001-configure-model-connections src/judgelab/connectors/fake.py src/judgelab/connectors/__init__.py tests/connectors/test_fake_connector.py tests/connectors/test_contract.py
 $ git commit
 ```
 
