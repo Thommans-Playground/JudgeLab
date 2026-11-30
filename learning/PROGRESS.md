@@ -54,6 +54,12 @@ Things noticed but deliberately left for later.
 
 Newest first. What I did, what clicked, what was hard.
 
+### 2026-11-30
+
+- **Did:** started chapter 3 on `refactor/p1-connector-port-T-001-03` (codealong updated to the Gherkin criteria first). Typing 3.4 `base.py`; tutor on the section at 07:36: Go, review 2026-12-01. Switched the tutor to go by section, as I type.
+- **Clicked:** the runner will name only `ModelConnector`, never `OpenAIConnector`: the port is a socket, connectors are plugs, and the fake is the plug for tests. `__repr__` can't leak because it reads only `model` and `base_url`. A blank model is the caller's bad value, so `ValueError` at construction (fail fast), not a `ConnectorError` deep in a run.
+- **Noted:** autocomplete offered the deprecated `abstractclassmethod` and a bare `super().__init__()`; the port needs `abstractmethod` and the `model`/`base_url` constructor.
+
 ### 2026-11-29
 
 - **Did:** wrote the 2.14 test `test_untrustworthy_replies_raise` (AC-001-05, three rows, all pass). Tutor check at 08:03: No-go; retried at 08:12: Go, review 2026-11-30.
