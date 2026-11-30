@@ -54,6 +54,14 @@ Things noticed but deliberately left for later.
 
 Newest first. What I did, what clicked, what was hard.
 
+### 2026-12-01
+
+- **Did:** pasted 3.7 `FakeConnector` (first saved under `tests/`, moved to `src/judgelab/connectors/`). Tutor on 3.7 at 07:25: No-go, review 2026-12-02. 11 older reviews are due; spreading them over the next sessions.
+- **Clicked:** 07:25 `prompts.append()` comes first so failed and unscripted prompts are recorded too.
+- **Hard:** 07:25 confused the fake with the port (the fake is a scripted stand-in model for tests, the port is the socket). Not yet clear when to fake the server (testing a connector) versus use `FakeConnector` (testing code that uses one). Thought `ConnectorError` meant "invalid reply"; it's the whole family of six, so `except ConnectorError` catches them all but not a `KeyError`. Expect 3.9 to make this concrete.
+- **Clicked (retry after being taught 3.7 properly):** Go. Fake the server to test a connector (the fake can't run `translate_error`); use `FakeConnector` to test code that uses one. `isinstance` *asks* which kind of reply the script held; an error object only does something when `raise`d. `if reply is None` vs `if not reply`: `""` is falsy, so `not reply` would treat a scripted empty answer as "no reply".
+- **Lesson for the tutor:** teach a section before quizzing it; the first 3.7 No-go was partly from skipping that.
+
 ### 2026-11-30
 
 - **Did:** started chapter 3 on `refactor/p1-connector-port-T-001-03` (codealong updated to the Gherkin criteria first). Typing 3.4 `base.py`; tutor on the section at 07:36: Go, review 2026-12-01. Switched the tutor to go by section, as I type.
