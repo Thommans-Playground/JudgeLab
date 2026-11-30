@@ -10,6 +10,7 @@ from judgelab.connectors.errors import (
     ConnectorResponseError,
     ConnectorUnavailableError,
 )
+from judgelab.connectors.fake import FakeConnector, Refusal
 from judgelab.connectors.openai_connector import OpenAIConnector
 from judgelab.connectors.response import ModelResponse
 
@@ -24,4 +25,6 @@ __all__ = [
     "ModelResponse",
     "OpenAIConnector",
     "ModelConnector",
+    "Refusal",
+    "FakeConnector",
 ]
