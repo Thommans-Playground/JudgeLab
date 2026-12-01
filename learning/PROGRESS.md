@@ -54,6 +54,12 @@ Things noticed but deliberately left for later.
 
 Newest first. What I did, what clicked, what was hard.
 
+### 2026-12-02
+
+- **Did:** typed 3.8 exports and all five 3.9 fake tests (AC-001-10, 34 tests pass, UC-001 10/22). Tutor on 3.9 at 07:31: Go, review 2026-12-03. A short morning: the 3.7 review and the older backlog are still due.
+- **Clicked:** 07:31 the fake is a stand-in the runner tests will trust, so it has its own tests: a fake that ignored a scripted error would make a runner test "carries on after an error" pass while testing nothing, and nothing in the runner's output would show it. The record of prompts is an audit trail for troubleshooting. An `assert` after a `with pytest.raises` block runs; one inside it never does, and the test passes silently. One test per behaviour, so a break points at one place.
+- **Hard:** 07:31 "why test the test helper?" took three tries and a hands-on run of the fake before it clicked; `fake` vs `mock` vocabulary was part of the fog (the fake is a stub plus a spy). At work, the same morning, "a connector is a thin adapter that translates and keeps one contract" was useful in a real design discussion.
+
 ### 2026-12-01
 
 - **Did:** pasted 3.7 `FakeConnector` (first saved under `tests/`, moved to `src/judgelab/connectors/`). Tutor on 3.7 at 07:25: No-go, review 2026-12-02. 11 older reviews are due; spreading them over the next sessions.
