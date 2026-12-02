@@ -3,7 +3,7 @@
 Where I am in the [codealongs](codealongs/README.md), what I've learned, and what's parked. Update it at the end of a session (or ask Claude to "update progress"). Two live sources sit next to it and are not copied here:
 
 - **What works:** `uv run pytest -q` prints the acceptance table, grouped by use case.
-- **What I understand:** [tutor-log.md](tutor-log.md), the Go/No-go results of `/vbench-tutor` sessions and their next review dates.
+- **What I understand:** [tutor-log.md](tutor-log.md), the Go/No-go results of `/vbench-tutor` sessions and their next review dates. `python3 .claude/skills/vbench-tutor/scripts/reviews.py` lists what to retry and what is due (`--all` adds everything that passed); a bare `/vbench-tutor` takes the first three from it.
 
 ## Current position
 
@@ -59,6 +59,9 @@ Newest first. What I did, what clicked, what was hard.
 - **Did:** typed 3.8 exports and all five 3.9 fake tests (AC-001-10, 34 tests pass, UC-001 10/22). Tutor on 3.9 at 07:31: Go, review 2026-12-03. A short morning: the 3.7 review and the older backlog are still due.
 - **Clicked:** 07:31 the fake is a stand-in the runner tests will trust, so it has its own tests: a fake that ignored a scripted error would make a runner test "carries on after an error" pass while testing nothing, and nothing in the runner's output would show it. The record of prompts is an audit trail for troubleshooting. An `assert` after a `with pytest.raises` block runs; one inside it never does, and the test passes silently. One test per behaviour, so a break points at one place.
 - **Hard:** 07:31 "why test the test helper?" took three tries and a hands-on run of the fake before it clicked; `fake` vs `mock` vocabulary was part of the fog (the fake is a stub plus a spy). At work, the same morning, "a connector is a thin adapter that translates and keeps one contract" was useful in a real design discussion.
+- **Did (later):** typed all of 3.10, the contract tests (9 runs, AC-001-09 complete, 43 tests). Tutor: first two tests Go at 08:12 (review 2026-12-03); the other two paused at 08:24 when tired. Added `--ac` / `--uc` flags to run one criterion or use case, with the table showing only those.
+- **Clicked:** 08:12 a parametrized fixture runs each test once per connector: `request.param` picks the factory, and `monkeypatch` is just passed through so the factory can set the key (undone after the test). The contract checks what every connector promises (a `ConnectorError` comes out of any failure; `served_model` and `finish_reason` are present); exact values are checked in each connector's own tests.
+- **Hard:** 08:24 fixtures, `request` and `monkeypatch` took several explanations; seeing the actual pairs a test receives finally helped. Brain fried after about an hour, so the last prediction was skipped.
 
 ### 2026-12-01
 
