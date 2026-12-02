@@ -3,7 +3,7 @@
 Where I am in the [codealongs](codealongs/README.md), what I've learned, and what's parked. Update it at the end of a session (or ask Claude to "update progress"). Two live sources sit next to it and are not copied here:
 
 - **What works:** `uv run pytest -q` prints the acceptance table, grouped by use case.
-- **What I understand:** [tutor-log.md](tutor-log.md), the Go/No-go results of `/vbench-tutor` sessions and their next review dates.
+- **What I understand:** [tutor-log.md](tutor-log.md), the Go/No-go results of `/vbench-tutor` sessions and their next review dates. `python3 .claude/skills/vbench-tutor/scripts/reviews.py` lists what to retry and what is due (`--all` adds everything that passed); a bare `/vbench-tutor` takes the first three from it.
 
 ## Current position
 
@@ -53,6 +53,29 @@ Things noticed but deliberately left for later.
 ## Journal
 
 Newest first. What I did, what clicked, what was hard.
+
+### 2026-12-02
+
+- **Did:** typed 3.8 exports and all five 3.9 fake tests (AC-001-10, 34 tests pass, UC-001 10/22). Tutor on 3.9 at 07:31: Go, review 2026-12-03. A short morning: the 3.7 review and the older backlog are still due.
+- **Clicked:** 07:31 the fake is a stand-in the runner tests will trust, so it has its own tests: a fake that ignored a scripted error would make a runner test "carries on after an error" pass while testing nothing, and nothing in the runner's output would show it. The record of prompts is an audit trail for troubleshooting. An `assert` after a `with pytest.raises` block runs; one inside it never does, and the test passes silently. One test per behaviour, so a break points at one place.
+- **Hard:** 07:31 "why test the test helper?" took three tries and a hands-on run of the fake before it clicked; `fake` vs `mock` vocabulary was part of the fog (the fake is a stub plus a spy). At work, the same morning, "a connector is a thin adapter that translates and keeps one contract" was useful in a real design discussion.
+- **Did (later):** typed all of 3.10, the contract tests (9 runs, AC-001-09 complete, 43 tests). Tutor: first two tests Go at 08:12 (review 2026-12-03); the other two paused at 08:24 when tired. Added `--ac` / `--uc` flags to run one criterion or use case, with the table showing only those.
+- **Clicked:** 08:12 a parametrized fixture runs each test once per connector: `request.param` picks the factory, and `monkeypatch` is just passed through so the factory can set the key (undone after the test). The contract checks what every connector promises (a `ConnectorError` comes out of any failure; `served_model` and `finish_reason` are present); exact values are checked in each connector's own tests.
+- **Hard:** 08:24 fixtures, `request` and `monkeypatch` took several explanations; seeing the actual pairs a test receives finally helped. Brain fried after about an hour, so the last prediction was skipped.
+
+### 2026-12-01
+
+- **Did:** pasted 3.7 `FakeConnector` (first saved under `tests/`, moved to `src/judgelab/connectors/`). Tutor on 3.7 at 07:25: No-go, review 2026-12-02. 11 older reviews are due; spreading them over the next sessions.
+- **Clicked:** 07:25 `prompts.append()` comes first so failed and unscripted prompts are recorded too.
+- **Hard:** 07:25 confused the fake with the port (the fake is a scripted stand-in model for tests, the port is the socket). Not yet clear when to fake the server (testing a connector) versus use `FakeConnector` (testing code that uses one). Thought `ConnectorError` meant "invalid reply"; it's the whole family of six, so `except ConnectorError` catches them all but not a `KeyError`. Expect 3.9 to make this concrete.
+- **Clicked (retry after being taught 3.7 properly):** Go. Fake the server to test a connector (the fake can't run `translate_error`); use `FakeConnector` to test code that uses one. `isinstance` *asks* which kind of reply the script held; an error object only does something when `raise`d. `if reply is None` vs `if not reply`: `""` is falsy, so `not reply` would treat a scripted empty answer as "no reply".
+- **Lesson for the tutor:** teach a section before quizzing it; the first 3.7 No-go was partly from skipping that.
+
+### 2026-11-30
+
+- **Did:** started chapter 3 on `refactor/p1-connector-port-T-001-03` (codealong updated to the Gherkin criteria first). Typing 3.4 `base.py`; tutor on the section at 07:36: Go, review 2026-12-01. Switched the tutor to go by section, as I type.
+- **Clicked:** the runner will name only `ModelConnector`, never `OpenAIConnector`: the port is a socket, connectors are plugs, and the fake is the plug for tests. `__repr__` can't leak because it reads only `model` and `base_url`. A blank model is the caller's bad value, so `ValueError` at construction (fail fast), not a `ConnectorError` deep in a run.
+- **Noted:** autocomplete offered the deprecated `abstractclassmethod` and a bare `super().__init__()`; the port needs `abstractmethod` and the `model`/`base_url` constructor.
 
 ### 2026-11-29
 

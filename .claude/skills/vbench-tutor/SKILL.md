@@ -15,7 +15,8 @@ Take the scope from the request:
 - a test name (`test_environment_defaults_have_no_effect`): that test
 - a codealong section (`2.12`): every test in that section's listing that the user has written
 - a criterion (`AC-001-02`): every test marked with it (`python3 .claude/skills/vbench-qa/scripts/acmap.py --ac AC-001-02`)
-- nothing: the reviews due today or earlier in `learning/tutor-log.md` (latest row per test whose Next review date has arrived). If none are due, say so and offer the most recently written tests that have no row yet.
+- nothing: run `python3 .claude/skills/vbench-tutor/scripts/reviews.py`. It lists the latest row per test in `learning/tutor-log.md`: first the **RETRY** ones (a No-go or a Paused session, whatever the date), then the **DUE** Gos (next review date reached, oldest first). Take at most about three per sitting, retries first; the rest stay due, and the user can ask for "the full list" (`--all`) to see everything that passed. If none are due, say so and offer the most recently written tests that have no row yet.
+- "status", "what's due" or "how am I doing": run the same script and report it without quizzing.
 
 Only quiz a test the user has written in `tests/` and that passes. Run `uv run pytest -q -k <test name>` first; if it is missing, failing or still a stub (`...`), say so and stop, since there is nothing to understand yet.
 

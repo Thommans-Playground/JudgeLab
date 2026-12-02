@@ -1,5 +1,6 @@
 """Connectors: adapters that let JudgeLab call foundation models."""
 
+from judgelab.connectors.base import ModelConnector
 from judgelab.connectors.errors import (
     ConnectorAuthError,
     ConnectorError,
@@ -9,6 +10,7 @@ from judgelab.connectors.errors import (
     ConnectorResponseError,
     ConnectorUnavailableError,
 )
+from judgelab.connectors.fake import FakeConnector, Refusal
 from judgelab.connectors.openai_connector import OpenAIConnector
 from judgelab.connectors.response import ModelResponse
 
@@ -22,4 +24,7 @@ __all__ = [
     "ConnectorUnavailableError",
     "ModelResponse",
     "OpenAIConnector",
+    "ModelConnector",
+    "Refusal",
+    "FakeConnector",
 ]

@@ -9,6 +9,11 @@ After every run, pytest prints every criterion defined in the use cases
 (docs/usecases/UC-*/*.feature, one Gherkin Scenario per criterion, tagged
 @AC-001-01), grouped by use case, with its status in that run. A failing
 criterion also shows its Given/When/Then steps, to see which clause broke.
+
+Run the tests of one criterion or one use case with:
+
+    uv run pytest --ac AC-001-09
+    uv run pytest --uc UC-001
 """
 
 import re
@@ -31,11 +36,65 @@ STATUS_COLORS = {
 }
 
 
+def pytest_addoption(parser):
+    group = parser.getgroup("acceptance")
+    group.addoption(
+        "--ac",
+        action="append",
+        default=[],
+        metavar="AC-001-09",
+        help="run only the tests marked with this criterion",
+    )
+    group.addoption(
+        "--uc",
+        action="append",
+        default=[],
+        metavar="UC-001",
+        help="run only the tests marked with a criterion of this use case",
+    )
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "acceptance(*ids): use-case acceptance criteria verified by this test"
     )
     config.stash[RESULTS] = defaultdict(list)
+
+
+def requested(config) -> tuple[list[str], tuple[str, ...]]:
+    """The criteria (--ac) and the criterion-ID prefixes of the use cases (--uc) asked for."""
+    wanted_ac = [value.upper() for value in config.getoption("--ac")]
+    wanted_uc = [value.upper() for value in config.getoption("--uc")]
+    return wanted_ac, tuple(f"AC-{uc.removeprefix('UC-')}-" for uc in wanted_uc)
+
+
+def is_requested(criterion: str, config) -> bool:
+    wanted_ac, prefixes = requested(config)
+    if not (wanted_ac or prefixes):
+        return True
+    return criterion in wanted_ac or criterion.startswith(prefixes)
+
+
+def pytest_collection_modifyitems(config, items):
+    wanted_ac, prefixes = requested(config)
+    if not (wanted_ac or prefixes):
+        return
+    known = {criterion for criteria in defined_criteria().values() for criterion in criteria}
+    for criterion in wanted_ac:
+        if criterion not in known:
+            raise pytest.UsageError(f"--ac {criterion}: no such criterion in docs/usecases")
+    for prefix in prefixes:
+        if not any(criterion.startswith(prefix) for criterion in known):
+            raise pytest.UsageError(f"--uc UC-{prefix[3:-1]}: no such use case in docs/usecases")
+
+    def selected(item):
+        marker = item.get_closest_marker("acceptance")
+        ids = marker.args if marker else ()
+        return any(is_requested(criterion, config) for criterion in ids)
+
+    kept = [item for item in items if selected(item)]
+    config.hook.pytest_deselected(items=[item for item in items if item not in kept])
+    items[:] = kept
 
 
 @pytest.hookimpl(wrapper=True)
@@ -90,9 +149,12 @@ def status_of(outcomes: list[str]) -> str:
 
 def pytest_terminal_summary(terminalreporter, config):
     results = config.stash[RESULTS]
-    usecases = defined_criteria()
+    usecases = {
+        heading: {c: d for c, d in criteria.items() if is_requested(c, config)}
+        for heading, criteria in defined_criteria().items()
+    }
     known = {criterion for criteria in usecases.values() for criterion in criteria}
-    undefined = sorted(set(results) - known)
+    undefined = sorted(c for c in set(results) - known if is_requested(c, config))
     if not known and not undefined:
         return
     counts = defaultdict(int)

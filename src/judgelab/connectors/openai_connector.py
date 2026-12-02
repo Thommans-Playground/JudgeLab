@@ -15,6 +15,7 @@ import openai
 from openai import OpenAI
 from openai.types.chat import ChatCompletion
 
+from judgelab.connectors.base import ModelConnector
 from judgelab.connectors.credentials import read_secret
 from judgelab.connectors.errors import (
     ConnectorAuthError,
@@ -39,8 +40,11 @@ QUOTA_ERROR_CODES = {
 }
 
 
-class OpenAIConnector:
+class OpenAIConnector(ModelConnector):
     """Sends one prompt to an OpenAI-compatible Chat Completions endpoint."""
+
+    provider = "openai_compatible"
+    default_base_url = OPENAI_DEFAULT_BASE_URL
 
     def __init__(
         self,
@@ -52,8 +56,7 @@ class OpenAIConnector:
         max_retries: int = 0,
         http_client=None,
     ) -> None:
-        self.model = model
-        self.base_url = base_url or OPENAI_DEFAULT_BASE_URL
+        super().__init__(model=model, base_url=base_url)
         self._client = OpenAI(
             api_key=read_secret(api_key_env),
             base_url=self.base_url,
@@ -61,9 +64,6 @@ class OpenAIConnector:
             max_retries=max_retries,
             http_client=http_client,
         )
-
-    def __repr__(self) -> str:
-        return f"OpenAIConnector(model={self.model!r}, base_url={self.base_url!r})"
 
     def generate(self, prompt: str) -> ModelResponse:
         messages = [{"role": "user", "content": prompt}]
