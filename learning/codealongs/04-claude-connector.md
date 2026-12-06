@@ -20,143 +20,54 @@ As always, I strongly recommend that you type the code yourself instead of copyi
 
 ## 4.2 A Second Slice of UC-001: T-001-05
 
-Before writing any code, let's decide where this work belongs. Connecting JudgeLab to a model is use case UC-001, *Configure model connections*, and its folder, [docs/usecases/UC-001-configure-model-connections/](../../docs/usecases/UC-001-configure-model-connections/), already holds everything about it. Its `README.md` has the flows, the acceptance criteria that the OpenAI connector made pass in chapters 2 and 3, and a Slices table that lists the tasks delivering them. A Claude connector isn't a new use case. A developer who configures a connection to Claude wants exactly what one who configures a connection to OpenAI wants. What you're adding is a second *slice* of the same use case.
+Before writing any code, let's see where this work belongs. Connecting JudgeLab to a model is use case UC-001, *Configure model connections*, and its folder, [docs/usecases/UC-001-configure-model-connections/](../../docs/usecases/UC-001-configure-model-connections/), already holds everything about it: the flows in its `README.md`, the acceptance criteria in `UC-001.feature`, and a Slices table that lists the tasks delivering them. A Claude connector isn't a new use case. A developer who configures a connection to Claude wants exactly what one who configures a connection to OpenAI wants. What you're adding is a second *slice* of the same use case.
 
-The v0.1 release plan gives UC-001 four tasks, T-001-01 to T-001-04, and none of them is "add a second provider". This is new work, so it gets its own task. Task ids are numbered per use case, `T-UUU-NN`, just like the criteria, so you never invent one by hand. If you want to see the id before you commit to it, `python3 .claude/skills/vbench-docs/scripts/docids.py next T --usecase UC-001` prints `T-001-05`. The `new` command of the same script picks the next free id and creates the file from the template, inside the use case's folder:
-
-```bash
-$ python3 .claude/skills/vbench-docs/scripts/docids.py new T --usecase UC-001 --title "Anthropic (Claude) connector" --release v0.1
-T-001-05
-Created docs/usecases/UC-001-configure-model-connections/T-001-05-anthropic-claude-connector.md
-Next: list T-001-05 in the Slices table of docs/usecases/UC-001-configure-model-connections/README.md and the release plan and add a row to docs/traceability.md
-```
-
-Because the numbering is per use case, the Claude task sits as task 05 among UC-001's own slices, instead of being tacked on at the end of the whole project's list. The script is also telling you that it has done only part of the job. Before you register the task anywhere, though, there's a more important question to answer: what will this slice make true?
-
-### Which criteria does T-001-05 deliver?
-
-Open [docs/usecases/UC-001-configure-model-connections/README.md](../../docs/usecases/UC-001-configure-model-connections/README.md) and read the "Acceptance criteria" section with Claude in mind. AC-001-01 says a missing key variable raises an auth error that names it. That's true of any connector, so it must be true of the Claude one. AC-001-02 already names `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` among the environment variables that must have no effect. AC-001-03 to AC-001-06 describe a successful reply, a refusal, an untrustworthy reply and the error mapping, all in words that don't mention any provider. And AC-001-09 says that *every* connector passes the shared contract tests.
-
-This is where criteria that belong to the use case, and not to a task, pay off. The criteria describe what a developer can rely on when they configure a connection, whichever provider is behind it. So T-001-05 doesn't need new criteria for "the same behaviour, but on Claude". It *delivers the existing ones* for a second provider: AC-001-01 to AC-001-06, and AC-001-09. If every task had its own list of criteria, T-001-05 would need its own copy of "a missing key raises an auth error", "a refusal is a response", and so on, a near-duplicate of T-001-03's list that would slowly drift away from it, and a third provider would bring a third copy.
-
-T-001-05 doesn't claim AC-001-07, AC-001-08 or AC-001-10. AC-001-10 is about the fake connector, and the Claude tests you'll write in this chapter don't add new evidence about retries or about keeping the key out of a connector's repr. A slice lists only what its own tests prove.
-
-There is one behaviour, though, that no existing criterion describes, and you'll discover it in section 4.5: when an answer is cut off by a length limit, every provider has to report it the same way. That is genuinely new, so it gets a new criterion. Ask the script for the next free id in UC-001:
+Good news: the slice is already planned, so for once there is nothing to write before the code. The task has its own file, [T-001-05-anthropic-claude-connector.md](../../docs/usecases/UC-001-configure-model-connections/T-001-05-anthropic-claude-connector.md), and a row in the UC-001 Slices table, the release plan, and `docs/traceability.md`. Read the task file now, because it is your definition of done:
 
 ```bash
-$ python3 .claude/skills/vbench-docs/scripts/docids.py next AC --usecase UC-001
-AC-001-11
+$ cat docs/usecases/UC-001-configure-model-connections/T-001-05-anthropic-claude-connector.md
 ```
 
-Add the new criterion at the end of the list, right after AC-001-10:
-
-_docs/usecases/UC-001-configure-model-connections/README.md_: The new criterion
-
-```markdown
-- [ ] **AC-001-11**: Truncation is reported the same way for every provider: `truncated` is true when the answer was cut off by a length limit.
-```
-
-A new criterion should also be linked to the requirement it proves. Each requirement file in [docs/requirements/](../../docs/requirements/) has a `## Verified by` section that lists the ids of those criteria. Reporting truncation honestly is part of obtaining the target model's actual answer, so AC-001-11 verifies REQ-005, which already lists the UC-001 criteria about replies, refusals and errors. Open `docs/requirements/REQ-005.md` and add AC-001-11 to the end of its list:
-
-_docs/requirements/REQ-005.md_: Verified by
-
-```markdown
-- AC-001-03
-- AC-001-04
-- AC-001-05
-- AC-001-06
-- AC-001-07
-- AC-001-09
-- AC-001-11
-```
-
-### Registering the slice
-
-Now let's register T-001-05 in the three places the script's message mentions, so that it isn't an orphan. First, in the same README, add a row for T-001-05 at the end of the Slices table. The "Delivers" column lists the criteria you just chose:
-
-_docs/usecases/UC-001-configure-model-connections/README.md_: New row in the Slices table
-
-```markdown
-| [T-001-05](T-001-05-anthropic-claude-connector.md) | Anthropic (Claude) connector | AC-001-01, AC-001-02, AC-001-03, AC-001-04, AC-001-05, AC-001-06, AC-001-09, AC-001-11 | Todo |
-```
-
-Next, open [docs/releases/v0.1/README.md](../../docs/releases/v0.1/README.md), find the release plan table (the one with the `| Task | UC | Deliverable | Verification |` header), and add this row at the end, right after the T-006-02 row:
-
-_docs/releases/v0.1/README.md_: New row in the release plan table
-
-```markdown
-| T-001-05 | UC-001 | Anthropic (Claude) connector | Fake HTTP + contract tests + live smoke test |
-```
-
-Then, in [docs/traceability.md](../../docs/traceability.md), three requirements are delivered by the connector tasks: REQ-003, REQ-004 and REQ-013. Add `T-001-05` to the tasks column of each one, so the three rows look like this:
-
-_docs/traceability.md_: Updated rows
-
-```markdown
-| REQ-003 | UC-001 | v0.1 | T-001-01, T-001-02, T-001-03, T-001-04, T-001-05 | Config, connector, secret tests | Not started |
-| REQ-004 | UC-001 | v0.1 | T-001-01, T-001-02, T-001-03, T-001-04, T-001-05 | Config, connector, secret tests | Not started |
-```
-
-```markdown
-| REQ-013 | UC-001 | v0.1 | T-001-01, T-001-02, T-001-03, T-001-04, T-001-05 | Config, connector, secret tests | Not started |
-```
-
-REQ-013 is further down the table than the other two, which is why it's in its own block.
-
-Finally, open the new task file. The script filled in the title and the use case and left the rest of the template empty. Fill in the requirements, the objective and the `## Delivers` section, which repeats the list from the Slices row, one criterion per line. When you are done, the whole file should look like this:
-
-_docs/usecases/UC-001-configure-model-connections/T-001-05-anthropic-claude-connector.md_: The task file
-
-```markdown
-# T-001-05: Anthropic (Claude) connector
-
-| Field | Value |
-|---|---|
-| Release | v0.1 |
-| Use case | UC-001 |
-| Requirements | REQ-003, REQ-004, REQ-005, REQ-013 |
-| Branch | `<type>/<prefix>-<slug>` |
-| Status | Todo |
-| AI-Assist | |
-
-## Objective
-
-A second, genuinely different provider behind the same `ModelConnector` port: Claude through the official `anthropic` SDK.
-
-## Delivers
-
-- AC-001-01
-- AC-001-02
-- AC-001-03
-- AC-001-04
-- AC-001-05
-- AC-001-06
-- AC-001-09
-- AC-001-11
-
-## Approach
-
-<!-- Plan, DSA/patterns to apply -->
-
-## Verification
-
-<!-- Tests to write / run -->
-
-## Notes & lessons learned
-
--
-```
-
-Notice that the task file has no acceptance criteria of its own. The criteria live in one place, the use case README, and the task only says which of them it makes pass. Writing the criteria before any code is the most useful habit in this whole project. Each line is a promise that a test will keep, and every test you write later in this chapter carries a marker pointing back to one of these ids. You'll notice that AC-001-11 talks about a `truncated` field that doesn't exist yet. That is the abstraction fix I mentioned in the introduction, and we'll get to it in section 4.5.
-
-Confirm that the docs are consistent:
+Its `## Delivers` list is the part that matters: AC-001-01 to AC-001-06, AC-001-09 and AC-001-11. You can check that the docs agree with each other at any time:
 
 ```bash
 $ python3 .claude/skills/vbench-docs/scripts/docids.py check
-35 IDs defined · 0 error(s) · 0 warning(s)
+36 IDs defined · 0 error(s) · 0 warning(s)
 ```
 
-If you forget the Slices row, the check reports `ERROR   T-001-05: not listed in docs/usecases/UC-001-configure-model-connections/README.md`, and if you forget traceability, you get a warning. The same check runs in CI, so it's better to see it fail here.
+### Which criteria does T-001-05 deliver?
+
+AC-001-01 says a missing key variable raises an auth error that names it. That's true of any connector, so it must be true of the Claude one. AC-001-02 already names `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` among the environment variables that must have no effect. AC-001-03 to AC-001-06 describe a successful reply, a refusal, an untrustworthy reply and the error mapping, all in words that don't mention any provider. And AC-001-09 says that *every* connector passes the shared contract tests, with a row in its Examples table for the Claude connector that you can now fill in.
+
+This is where criteria that belong to the use case, and not to a task, pay off. The criteria describe what a developer can rely on when they configure a connection, whichever provider is behind it. So T-001-05 doesn't need new criteria for "the same behaviour, but on Claude". It *delivers the existing ones* for a second provider. If every task had its own list of criteria, T-001-05 would need its own copy of "a missing key raises an auth error", "a refusal is a response", and so on, a near-duplicate of T-001-03's list that would slowly drift away from it, and a third provider would bring a third copy.
+
+T-001-05 doesn't claim AC-001-07, AC-001-08 or AC-001-10. AC-001-10 is about the fake connector, and the Claude tests you'll write in this chapter don't add new evidence about retries or about keeping the key out of a connector's repr. A slice lists only what its own tests prove.
+
+### The one new criterion
+
+There is one behaviour that no earlier criterion describes, and you'll discover it in section 4.5: when an answer is cut off by a length limit, every provider has to report it the same way. That is AC-001-11, which was written when the whole use case was specified. You can read it with the same script that the tutor and the QA review use:
+
+```bash
+$ python3 .claude/skills/vbench-qa/scripts/acmap.py --ac AC-001-11
+```
+
+```gherkin
+Scenario Outline: Truncation is reported the same way for every provider
+  Given the <connector>
+  And the provider stops the answer "Par" with the finish reason "<finish reason>"
+  When the connector is asked a prompt
+  Then the response has the text "Par" and truncated true
+  And finish_reason keeps the provider's own value "<finish reason>"
+
+  Examples:
+    | connector                   | finish reason |
+    | OpenAI-compatible connector | length        |
+    | Claude connector            | max_tokens    |
+```
+
+Notice the two Examples rows. The same sentence holds for both providers, but their *finish reasons* are different words: OpenAI says `length`, Claude says `max_tokens`. The scenario promises two things at once: `truncated` is true for both, and `finish_reason` keeps each provider's own word. And `truncated` is a field that `ModelResponse` doesn't have yet. That is the abstraction fix I mentioned in the introduction, and we'll get to it in section 4.5.
+
+Writing the criteria before any code is the most useful habit in this whole project. Each line is a promise that a test will keep, and every test you write later in this chapter carries a marker pointing back to one of these ids. (If you want to see what is still unproven at any point, `uv run pytest --uc UC-001` shows the table for this use case alone.)
 
 ## 4.3 How Claude Is Different
 
@@ -219,13 +130,13 @@ Let's add Anthropic's official SDK to the project:
 $ uv add anthropic
 ```
 
-This command adds a line to the `dependencies` list in `pyproject.toml` and updates `uv.lock`. The version I'm using is 2.14.0, so your `pyproject.toml` should now include this:
+This command adds a line to the `dependencies` list in `pyproject.toml` and updates `uv.lock`. The version I'm using is 2.17.0, so your `pyproject.toml` should now include this:
 
 _pyproject.toml_: The dependencies
 
 ```toml
 dependencies = [
-    "anthropic>=2.14.0",
+    "anthropic>=2.17.0",
     "openai>=3.60.0",
 ]
 ```
@@ -234,11 +145,11 @@ If `uv` installs a newer version for you, that's fine, the lower bound will just
 
 Just like the OpenAI SDK, this one has a habit of looking around your computer for configuration. If you don't give it a key, it reads `ANTHROPIC_API_KEY`, and then `ANTHROPIC_AUTH_TOKEN`, from the environment. If you don't give it a base URL, it reads `ANTHROPIC_BASE_URL`. You already know the fix: the connector passes everything explicitly, so that it behaves the same on every computer. You'll write a test that proves the environment has no effect.
 
-There's a small surprise here, too. If you remember the curl experiment in your first notebook, Anthropic's API takes the key in an `x-api-key` header. When I watched the requests that version 2.14.0 of the SDK sends, it put the key in an `Authorization: Bearer` header instead. The connector doesn't care, and it shouldn't. How the key travels is the SDK's business, and it's one more thing that the rest of JudgeLab never needs to know.
+There's a small surprise here, too. If you remember the curl experiment in your first notebook, Anthropic's API takes the key in an `x-api-key` header. When I watched the requests that version 2.17.0 of the SDK sends, it put the key in an `Authorization: Bearer` header instead. The connector doesn't care, and it shouldn't. How the key travels is the SDK's business, and it's one more thing that the rest of JudgeLab never needs to know.
 
 ## 4.5 A Second Implementation Changes the First
 
-Here is the discovery I promised you. When an answer is cut off because it hit the length limit, OpenAI says `finish_reason == "length"`, and Claude says `stop_reason == "max_tokens"`. Right now, the only way for the rest of JudgeLab to detect truncation is to look at `finish_reason` and know which provider uses which word. That is exactly the kind of provider knowledge that the port was supposed to hide, but you couldn't see the leak when OpenAI was the only provider, because "length" seemed like the obvious word.
+Here is the discovery I promised you. When an answer is cut off because it hit the length limit, OpenAI says `finish_reason == "length"`, and Claude says `stop_reason == "max_tokens"`. Right now, the only way for the rest of JudgeLab to detect truncation is to look at `finish_reason` and know which provider uses which word. That is exactly the kind of provider knowledge that the port was supposed to hide, but you couldn't see the leak when OpenAI was the only provider, because "length" seemed like the obvious word. The fix is AC-001-11, the one new criterion from section 4.2.
 
 The fix is to add a provider-neutral field to `ModelResponse`. Open [src/judgelab/connectors/response.py](../../src/judgelab/connectors/response.py) and change the `finish_reason` line, adding a new line below it:
 
@@ -246,10 +157,10 @@ _src/judgelab/connectors/response.py_: The `truncated` field
 
 ```python
     finish_reason: str  # the provider's own value, e.g. "stop" or "end_turn"
-    truncated: bool  # the answer was cut off by a length limit
+    truncated: bool  # JudgeLab's word for "hit a length limit", the same for every provider
 ```
 
-The `finish_reason` field stays, because the provider's own value is still useful evidence when you are debugging, but the comment now makes clear that it's in the provider's words. The `truncated` field is in JudgeLab's words, and it means the same thing no matter who answered.
+The `finish_reason` field stays, because the provider's own value is still useful evidence when you are debugging, and its comment now makes clear that it's in the provider's words. The `truncated` field is in JudgeLab's words, and its comment says why it sits next to `finish_reason`: it means the same thing no matter who answered.
 
 Notice that I didn't give `truncated` a default value. With `truncated: bool = False`, a connector that forgot about truncation would still work, and it would report every cut-off answer as complete. Without a default, forgetting is impossible, because Python refuses to build the response. Let's prove it right now. Run the tests:
 
@@ -258,7 +169,7 @@ $ uv run pytest -q
 ...
 E       TypeError: ModelResponse.__init__() missing 1 required positional argument: 'truncated'
 ...
-10 failed, 32 passed in 0.93s
+11 failed, 32 passed in 0.26s
 ```
 
 I've cut most of the output, but this is what you should see: every test that builds a `ModelResponse` is broken. That's the compiler-style safety net you just bought, so let's fix the two connectors that build responses.
@@ -660,14 +571,18 @@ def connect(monkeypatch):
     return make
 
 
-@pytest.mark.acceptance("AC-001-01", "AC-001-02")
-def test_missing_key_names_the_variable(monkeypatch):
-    monkeypatch.delenv("NOT_SET_ANYWHERE", raising=False)
+@pytest.mark.acceptance("AC-001-01")
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_missing_key_names_the_variable(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv("NOT_SET_ANYWHERE", raising=False)
+    else:
+        monkeypatch.setenv("NOT_SET_ANYWHERE", value)
     with pytest.raises(ConnectorAuthError, match="NOT_SET_ANYWHERE is not set"):
         AnthropicConnector(model="m", api_key_env="NOT_SET_ANYWHERE")
 
 
-@pytest.mark.acceptance("AC-001-01", "AC-001-02")
+@pytest.mark.acceptance("AC-001-02")
 def test_environment_defaults_have_no_effect(connect, monkeypatch):
     # Bait: the SDK reads these if the connector doesn't pass its own values.
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://somewhere-else.example")
@@ -683,7 +598,7 @@ def test_environment_defaults_have_no_effect(connect, monkeypatch):
     assert "wrong-from-env" not in str(seen[0].headers)
 
 
-@pytest.mark.acceptance("AC-001-01", "AC-001-02")
+@pytest.mark.acceptance("AC-001-02")
 def test_default_base_url_is_anthropic(monkeypatch):
     monkeypatch.setenv(KEY_ENV, SECRET)
     # Bait: the SDK falls back to this when the connector passes no base_url.
@@ -729,7 +644,11 @@ def test_refusal_is_a_response(connect):
 @pytest.mark.acceptance("AC-001-11")
 def test_max_tokens_is_truncated(connect):
     response = connect(server(body=message(text("Par"), stop="max_tokens"))).generate("hi")
-    assert (response.text, response.truncated) == ("Par", True)
+    assert (response.text, response.finish_reason, response.truncated) == (
+        "Par",
+        "max_tokens",
+        True,
+    )
 
 
 @pytest.mark.acceptance("AC-001-05")
@@ -768,7 +687,7 @@ def test_timeout_is_unavailable(connect):
         connect(client).generate("hi")
 ```
 
-Look at the markers first. Apart from `test_max_tokens_is_truncated()`, which proves the new AC-001-11, every test points at a criterion that the OpenAI connector's tests already prove. That's what "delivering an existing criterion for a second provider" means in practice: the same id, a second body of evidence. The three tests at the top carry two ids each, because they check both that a missing key is reported properly (AC-001-01) and that the connector is configured only from its arguments (AC-001-02).
+Look at the markers first. Apart from `test_max_tokens_is_truncated()`, which proves the new AC-001-11, every test points at a criterion that the OpenAI connector's tests already prove. That's what "delivering an existing criterion for a second provider" means in practice: the same id, a second body of evidence. The first test carries AC-001-01, because it checks that a missing, empty or blank key is reported properly, and the next two carry AC-001-02, because they check that the connector is configured only from its arguments. The first test is parametrized with `None`, `""` and `"   "`, the same three rows as the OpenAI connector's test, so each of the three cases in the scenario gets its own run. And `test_max_tokens_is_truncated()` compares the whole tuple, so it also proves that `finish_reason` keeps Claude's own word, `"max_tokens"`, next to JudgeLab's `truncated`.
 
 There are a few techniques in this file worth pointing out.
 
@@ -805,12 +724,16 @@ _tests/connectors/test_contract.py_: The imports
 ```python
 from judgelab.connectors import (
     AnthropicConnector,
-    ConnectorError,
     ConnectorUnavailableError,
     FakeConnector,
+    ModelConnector,
+    OpenAIConnector,
+)
 ```
 
-Then replace the `FACTORIES = ...` line with the new factory function and a longer dictionary:
+(Only the new first name, `AnthropicConnector`, is yours to add. `ConnectorError` and `ModelResponse` are imported from their own modules in the file, as you left it at the end of chapter 3.)
+
+Then add the new factory function above `FACTORIES`, and add one line to the dictionary:
 
 _tests/connectors/test_contract.py_: The Claude factory
 
@@ -843,7 +766,7 @@ def anthropic_connectors(monkeypatch):
 
 FACTORIES = {
     "fake": fake_connectors,
-    "openai": openai_connectors,
+    "open_ai": openai_connectors,
     "anthropic": anthropic_connectors,
 }
 ```
@@ -874,29 +797,27 @@ At the end of the output you should see the acceptance criteria table:
 
 ```text
 ============================= acceptance criteria ==============================
-UC-001: Configure model connections  (11/11 passing)
-  PASS        AC-001-01  A missing, empty or whitespace-only API-key variable raises 
-  PASS        AC-001-02  A connector is configured only from its arguments: provider 
-  PASS        AC-001-03  A successful reply returns the answer text, the requested an
-  PASS        AC-001-04  A refusal is returned as a response, not raised as an error.
-  PASS        AC-001-05  A reply that cannot be trusted (wrong type, no choices, or n
-  PASS        AC-001-06  Provider failures map to JudgeLab errors: bad credentials to
-  PASS        AC-001-07  No request is retried unless retries are configured.
-  PASS        AC-001-08  The API key never appears in a connector's repr or in any er
-  PASS        AC-001-09  Every connector implements the `ModelConnector` port and pas
-  PASS        AC-001-10  A `FakeConnector` answers from a script (answers, refusals, 
-  PASS        AC-001-11  Truncation is reported the same way for every provider: `tru
-UC-004: Evaluate responses  (0/5 passing)
-  not tested  AC-004-01  Include question, expected answer, actual answer, and rubric
-  not tested  AC-004-02  Accept only supported verdict values and a nonempty justific
-  not tested  AC-004-03  Invalid output becomes `ERROR`, never `FAIL`.
-  not tested  AC-004-04  Record evaluator provider/model identity.
-  not tested  AC-004-05  Switching the judge profile does not change benchmark data o
-11 PASS · 5 not tested
-64 passed in 2.37s
+UC-001 Configure model connections  (11/22 passing)
+  PASS        AC-001-01  A missing or blank key variable is an auth error that names 
+  PASS        AC-001-02  Provider environment variables have no effect on a connector
+  PASS        AC-001-03  A successful reply returns the answer with its model identit
+  PASS        AC-001-04  A refusal is a response, not an error
+  PASS        AC-001-05  A reply that cannot be trusted is a response error
+  PASS        AC-001-06  Provider failures become JudgeLab connector errors
+  PASS        AC-001-07  No request is retried unless retries are configured
+  PASS        AC-001-08  The API key never appears in a repr or an error message
+  PASS        AC-001-09  Every connector keeps the same contract
+  PASS        AC-001-10  The fake connector answers from a script and records what it
+  PASS        AC-001-11  Truncation is reported the same way for every provider
+  not tested  AC-001-12  A connection profile is built from configuration
+  ...
+11 PASS · 49 not tested
+67 passed in 0.72s
 ```
 
-The table is grouped by use case, and all eleven UC-001 criteria pass. Notice that it's eleven, not seventeen: the Claude tests didn't add six new rows, they added evidence to rows that were already there, and only AC-001-11 is new. The seven rows that T-001-05 delivers now pass for both providers, which also tells you that the `truncated` change didn't break the OpenAI connector. The UC-004 rows come from your own v0.1 plan. Nothing tests them yet, so they show as `not tested`, and you'll get to them when you build the judge. Your timing will be different.
+(The table is shortened here: the `...` stands for the rest of UC-001 and the five other use cases, all still "not tested".)
+
+The table is grouped by use case, and AC-001-01 to AC-001-11 pass. The other eleven criteria of UC-001, AC-001-12 to AC-001-22, belong to later slices, such as the connection profiles of chapter 5. Notice that the Claude tests didn't add six new rows: they added evidence to rows that were already there, and only AC-001-11 was new. The seven criteria that T-001-05 delivers now pass for both providers, which also tells you that the `truncated` change didn't break the OpenAI connector. Your timing will be different, and so may the exact count if you wrote the exercises. If you want to look at one criterion on its own, `uv run pytest --ac AC-001-11 -v` runs only its tests.
 
 ## 4.13 Troubleshooting
 
@@ -904,7 +825,7 @@ The table is grouped by use case, and all eleven UC-001 criteria pass. Notice th
 - **`TypeError: ModelResponse.__init__() missing 1 required positional argument: 'truncated'`.** One of the places that builds a `ModelResponse` doesn't set the new field yet. The traceback tells you which file. There are three: the OpenAI connector, the fake connector and the Claude connector.
 - **`test_environment_defaults_have_no_effect` fails with the wrong URL.** You probably wrote `base_url=base_url` instead of `base_url=self.base_url` when creating the client. With `None`, the SDK falls back to `ANTHROPIC_BASE_URL`. Passing `self.base_url`, which the base class has already resolved to the default, closes that door.
 - **The 429 spend-cap test gets a `ConnectorRateLimitError`.** The quota check must come *before* the `status == 429` check in `translate_error()`. The first matching `if` wins.
-- **`docids.py check` reports `T-001-05: not listed in docs/usecases/UC-001-configure-model-connections/README.md`.** Add the T-001-05 row from section 4.2 to the Slices table in the use case README.
+- **`docids.py check` reports `T-001-05: not listed in docs/usecases/UC-001-configure-model-connections/README.md`.** The row already exists in the Slices table of the use case README. If you renamed the task file, update the link in that row.
 
 ## 4.14 Exercises
 
@@ -912,11 +833,12 @@ The table is grouped by use case, and all eleven UC-001 criteria pass. Notice th
 2. Create an `AnthropicConnector` with `max_tokens=0`. What happens, and why is it better to fail here than to let the API reject the request?
 3. Make the fake server return a 429 whose body is the plain text `Too Many Requests` (use `httpx2.Response(429, text=...)`). Which JudgeLab error do you get, and which line of `_error_type_and_code()` saves you from a crash?
 4. Send a refusal with `stop_reason` set to `"refusal"` but no `stop_details` at all. What does `refusal` contain?
-5. Without looking at the code, list the places where the Claude connector differs from the OpenAI connector. Then explain why `truncated` belongs in `ModelResponse` but `max_tokens` belongs only in the Claude connector.
+5. Add a test that the Claude connector reports missing usage as `None` (use `message(...)` without a `usage` entry), the way `test_missing_usage_gives_unknown_token_counts` does for OpenAI. Then add a connection failure (`httpx2.ConnectError`) next to the timeout test. What message must it match?
+6. Without looking at the code, list the places where the Claude connector differs from the OpenAI connector. Then explain why `truncated` belongs in `ModelResponse` but `max_tokens` belongs only in the Claude connector.
 
 ## 4.15 Committing Your Work
 
-Before committing, update the docs to reflect what you've done. In the use case README, `docs/usecases/UC-001-configure-model-connections/README.md`, tick AC-001-11 (change `- [ ]` to `- [x]`). AC-001-01 to AC-001-10 were ticked in chapter 3, and they stay ticked: a criterion is ticked once it passes, and the test table is what tells you it still passes for every provider that delivers it. In the same file, set the **Status** of the T-001-05 row in the Slices table to `Done`.
+Before committing, update the docs to reflect what you've done. There are no boxes to tick: the acceptance table is what tells you that a criterion passes, and for which providers. In the use case README, `docs/usecases/UC-001-configure-model-connections/README.md`, set the **Status** of the T-001-05 row in the Slices table to `Done`.
 
 Then, in the task file, `docs/usecases/UC-001-configure-model-connections/T-001-05-anthropic-claude-connector.md`, set **Status** to `Done`, **Branch** to `` `feat/p1-claude-connector-T-001-05` ``, and **AI-Assist** to `L4`. If you learned something worth remembering, such as the `truncated` discovery, write it under "Notes & lessons learned". Run `docids.py check` once more after editing.
 
