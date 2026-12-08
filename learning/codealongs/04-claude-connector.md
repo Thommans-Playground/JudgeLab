@@ -86,7 +86,7 @@ flowchart LR
     subgraph claude["Claude Messages reply"]
         C1["text blocks in content<br/>thinking blocks skipped"]
         C2["stop_reason is refusal<br/>plus stop_details.explanation"]
-        C3["stop_reason is max_tokens"]
+        C3["stop_reason is max_tokens or<br/>model_context_window_exceeded"]
         C4["usage.input_tokens and output_tokens"]
     end
     subgraph mr["ModelResponse"]
@@ -94,6 +94,7 @@ flowchart LR
         R["refusal"]
         TR["truncated"]
         TK["prompt_tokens and completion_tokens"]
+        FR["finish_reason<br/>the provider's own value"]
     end
     O1 --> T
     C1 --> T
@@ -101,6 +102,8 @@ flowchart LR
     C2 --> R
     O3 --> TR
     C3 --> TR
+    openai -- "finish_reason, copied as is" --> FR
+    claude -- "stop_reason, copied as is" --> FR
     O4 --> TK
     C4 --> TK
 ```
@@ -112,7 +115,7 @@ Here are the differences you'll handle in this chapter, and where each one lands
 | Answer length limit | optional | `max_tokens` is **required** | constructor, default `16000` |
 | Instructions | a `system` message in the list | a top-level `system` field | not needed yet (chapter 8) |
 | The answer | one string in `message.content` | `content` is a **list of blocks**, which can include `thinking` blocks before the `text` ones | `generate()` joins only the `text` blocks |
-| Why it stopped | `finish_reason`: `stop`, `length`, ... | `stop_reason`: `end_turn`, `max_tokens`, `refusal`, ... | `finish_reason` and the new `truncated` field |
+| Why it stopped | `finish_reason`: `stop`, `length`, ... | `stop_reason`: `end_turn`, `max_tokens`, `model_context_window_exceeded`, `refusal`, ... | `finish_reason` and the new `truncated` field |
 | A refusal | `message.refusal` | `stop_reason == "refusal"`, with the reason in `stop_details.explanation` | `generate()` |
 | Request id | `x-request-id` header | `request-id` header | `message._request_id` in both SDKs |
 | Base URL | `https://api.openai.com/v1` | `https://api.anthropic.com` (the SDK adds `/v1/messages`) | `ANTHROPIC_DEFAULT_BASE_URL` |
@@ -335,7 +338,7 @@ _src/judgelab/connectors/anthropic_connector.py_: The connector, part 2 of 3 (in
             requested_model=self.model,
             served_model=message.model,
             finish_reason=message.stop_reason or "unknown",
-            truncated=message.stop_reason == "max_tokens",
+            truncated=message.stop_reason in ("max_tokens", "model_context_window_exceeded"),
             prompt_tokens=usage.input_tokens if usage else None,
             completion_tokens=usage.output_tokens if usage else None,
             request_id=request_id,
@@ -355,7 +358,7 @@ Then the text. Claude's `content` is a list of blocks, and on current models the
 
 That leads to the last check, which is the Claude version of the "neither content nor refusal" check from chapter 1. If there is no text and no refusal, we don't know what the model did, and that's a `ConnectorResponseError`. The message includes the stop reason, which is a short, safe value that will help you figure out what happened.
 
-Finally, the reply is translated into a `ModelResponse`. Claude calls the token counts `input_tokens` and `output_tokens`, and they are mapped to JudgeLab's `prompt_tokens` and `completion_tokens`. The provider's own stop reason goes into `finish_reason`, and `truncated` is set from `"max_tokens"`, which is the Claude word for what OpenAI calls `"length"`.
+Finally, the reply is translated into a `ModelResponse`. Claude calls the token counts `input_tokens` and `output_tokens`, and they are mapped to JudgeLab's `prompt_tokens` and `completion_tokens`. The provider's own stop reason goes into `finish_reason`, and `truncated` is set from two values. `"max_tokens"` is the Claude word for what OpenAI calls `"length"`: the answer hit the limit you asked for. `"model_context_window_exceeded"` means the answer filled the model's context window before reaching that limit. It is just as incomplete, and Anthropic's [stop reasons page](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons) says to treat it as truncated.
 
 ## 4.8 Translating Claude's Errors
 
@@ -642,13 +645,10 @@ def test_refusal_is_a_response(connect):
 
 
 @pytest.mark.acceptance("AC-001-11")
-def test_max_tokens_is_truncated(connect):
-    response = connect(server(body=message(text("Par"), stop="max_tokens"))).generate("hi")
-    assert (response.text, response.finish_reason, response.truncated) == (
-        "Par",
-        "max_tokens",
-        True,
-    )
+@pytest.mark.parametrize("stop", ["max_tokens", "model_context_window_exceeded"])
+def test_length_limits_are_truncated(connect, stop):
+    response = connect(server(body=message(text("Par"), stop=stop))).generate("hi")
+    assert (response.text, response.finish_reason, response.truncated) == ("Par", stop, True)
 
 
 @pytest.mark.acceptance("AC-001-05")
@@ -687,7 +687,7 @@ def test_timeout_is_unavailable(connect):
         connect(client).generate("hi")
 ```
 
-Look at the markers first. Apart from `test_max_tokens_is_truncated()`, which proves the new AC-001-11, every test points at a criterion that the OpenAI connector's tests already prove. That's what "delivering an existing criterion for a second provider" means in practice: the same id, a second body of evidence. The first test carries AC-001-01, because it checks that a missing, empty or blank key is reported properly, and the next two carry AC-001-02, because they check that the connector is configured only from its arguments. The first test is parametrized with `None`, `""` and `"   "`, the same three rows as the OpenAI connector's test, so each of the three cases in the scenario gets its own run. And `test_max_tokens_is_truncated()` compares the whole tuple, so it also proves that `finish_reason` keeps Claude's own word, `"max_tokens"`, next to JudgeLab's `truncated`.
+Look at the markers first. Apart from `test_length_limits_are_truncated()`, which proves the new AC-001-11, every test points at a criterion that the OpenAI connector's tests already prove. That's what "delivering an existing criterion for a second provider" means in practice: the same id, a second body of evidence. The first test carries AC-001-01, because it checks that a missing, empty or blank key is reported properly, and the next two carry AC-001-02, because they check that the connector is configured only from its arguments. The first test is parametrized with `None`, `""` and `"   "`, the same three rows as the OpenAI connector's test, so each of the three cases in the scenario gets its own run. And `test_length_limits_are_truncated()` runs once for each of Claude's two length limits. It compares the whole tuple, so it also proves that `finish_reason` keeps Claude's own word next to JudgeLab's `truncated`.
 
 There are a few techniques in this file worth pointing out.
 
@@ -812,7 +812,7 @@ UC-001 Configure model connections  (11/22 passing)
   not tested  AC-001-12  A connection profile is built from configuration
   ...
 11 PASS · 49 not tested
-67 passed in 0.72s
+68 passed in 0.72s
 ```
 
 (The table is shortened here: the `...` stands for the rest of UC-001 and the five other use cases, all still "not tested".)
