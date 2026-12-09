@@ -55,6 +55,7 @@ class FakeConnector(ModelConnector):
             requested_model=self.model,
             served_model=self.model,
             finish_reason="refusal" if refused else "stop",
+            truncated=False,
             prompt_tokens=len(prompt.split()),
             completion_tokens=0 if refused else len(reply.split()),
             request_id=f"fake-{len(self.prompts)}",

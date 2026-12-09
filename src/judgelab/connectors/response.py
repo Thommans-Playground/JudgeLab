@@ -15,7 +15,8 @@ class ModelResponse:
     refusal: str | None
     requested_model: str
     served_model: str
-    finish_reason: str
+    finish_reason: str  # the provider's own value, e.g. "stop" or "end_turn"
+    truncated: bool  # the answer was cut off by a length limit
     prompt_tokens: int | None
     completion_tokens: int | None
     request_id: str | None
