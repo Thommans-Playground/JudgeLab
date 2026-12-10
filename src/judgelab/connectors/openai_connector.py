@@ -96,6 +96,7 @@ class OpenAIConnector(ModelConnector):
             requested_model=self.model,
             served_model=completion.model,
             finish_reason=choice.finish_reason,
+            truncated=choice.finish_reason == "length",
             prompt_tokens=usage.prompt_tokens if usage else None,
             completion_tokens=usage.completion_tokens if usage else None,
             request_id=request_id,

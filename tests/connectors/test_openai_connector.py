@@ -125,6 +125,7 @@ def test_returns_answer_and_metadata(connect):
         requested_model="asked-model",
         served_model="served-model-v2",
         finish_reason="stop",
+        truncated=False,
         prompt_tokens=12,
         completion_tokens=1,
         request_id="req_1",
@@ -149,10 +150,10 @@ def test_missing_usage_gives_unknown_token_counts(connect):
     assert (response.prompt_tokens, response.completion_tokens) == (None, None)
 
 
-@pytest.mark.acceptance("AC-001-03")
+@pytest.mark.acceptance("AC-001-03", "AC-001-11")
 def test_truncated_answer_keeps_its_finish_reason(connect):
     response = connect(server(body=completion("Par", finish="length"))).generate("hi")
-    assert (response.text, response.finish_reason) == ("Par", "length")
+    assert (response.text, response.finish_reason, response.truncated) == ("Par", "length", True)
 
 
 @pytest.mark.acceptance("AC-001-04")
