@@ -1,5 +1,6 @@
 """Connectors: adapters that let JudgeLab call foundation models."""
 
+from judgelab.connectors.anthropic_connector import AnthropicConnector
 from judgelab.connectors.base import ModelConnector
 from judgelab.connectors.errors import (
     ConnectorAuthError,
@@ -24,6 +25,7 @@ __all__ = [
     "ConnectorUnavailableError",
     "ModelResponse",
     "OpenAIConnector",
+    "AnthropicConnector",
     "ModelConnector",
     "Refusal",
     "FakeConnector",

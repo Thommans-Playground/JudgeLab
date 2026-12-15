@@ -15,7 +15,15 @@ from anthropic.types import Message
 
 from judgelab.connectors.base import ModelConnector
 from judgelab.connectors.credentials import read_secret
-from judgelab.connectors.errors import ConnectorError, ConnectorResponseError
+from judgelab.connectors.errors import (
+    ConnectorAuthError,
+    ConnectorError,
+    ConnectorQuotaError,
+    ConnectorRateLimitError,
+    ConnectorRequestError,
+    ConnectorResponseError,
+    ConnectorUnavailableError,
+)
 from judgelab.connectors.response import ModelResponse
 
 ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com"
@@ -106,4 +114,33 @@ class AnthropicConnector(ModelConnector):
 
 
 def translate_error(e: anthropic.APIError) -> ConnectorError:
-    return ConnectorError("Error")
+    """Map the SDK's exception family onto JudgeLab's."""
+    if isinstance(e, anthropic.APIConnectionError):  # includes APITimeoutError
+        kind = "timed out" if isinstance(e, anthropic.APITimeoutError) else "connection failed"
+        return ConnectorUnavailableError(f"request {kind}")
+    if isinstance(e, anthropic.APIStatusError):
+        status, request_id = e.status_code, e.request_id
+        error_type, error_code = _error_type_and_code(e.body)
+        label = error_code or error_type
+        detail = f"HTTP {status}" + (f" ({label})" if label else "")
+        kwargs = {"status_code": status, "request_id": request_id}
+        if status in (401, 403):
+            return ConnectorAuthError(detail, **kwargs)
+        if status == 402 or error_code in QUOTA_ERROR_CODES:
+            return ConnectorQuotaError(detail, **kwargs)
+        if status == 429:
+            return ConnectorRateLimitError(detail, **kwargs)
+        if status >= 500 or status in (408, 409):  # includes 529 overloaded
+            return ConnectorUnavailableError(detail, **kwargs)
+        return ConnectorRequestError(detail, **kwargs)  # noqa: F821
+    return ConnectorResponseError(f"unexpected SDK error: {type(e).__name__}")
+
+
+def _error_type_and_code(body: object) -> tuple[str | None, str | None]:
+    """Read error.type and error.details.error_code from an error body, if present."""
+    error = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(error, dict):
+        return None, None
+    details = error.get("details")
+    code = details.get("error_code") if isinstance(details, dict) else None
+    return error.get("type"), code
