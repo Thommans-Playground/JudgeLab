@@ -64,7 +64,7 @@ class AnthropicConnector(ModelConnector):
             raise translate_error(e) from e
         latency_ms = (time.perf_counter() - start) * 1000
 
-        # Check if it a instance of reply from Claude
+        # Make sure the SDK really gave back a Claude message
         if not isinstance(message, Message):
             raise ConnectorResponseError(
                 f"expected a chat completion, got {type(message).__name__}"
@@ -72,29 +72,16 @@ class AnthropicConnector(ModelConnector):
 
         request_id = message._request_id
 
-        """
-        "model": "claude-sonnet-5-5",
-        "content": [],
-        "stop_reason": "refusal",
-        "stop_details": { "type": "refusal", "explanation": "..." },
-        "usage": { "input_tokens": 20, "output_tokens": 1 }
-        """
-        # check for refusal
+        # A refusal is a normal reply: stop_reason "refusal", with the reason in
+        # stop_details.explanation
         refusal = None
 
         if message.stop_reason == "refusal":
             details = message.stop_details
             refusal = (details.explanation if details else None) or "the model declines to answer"
 
-        """
-        "model": "claude-sonnet-5-5",
-        "content": [
-            { "type": "thinking", "thinking": "", "signature": "EqQB..." },
-            { "type": "text", "text": "The capital of France " },
-            { "type": "text", "text": "is Paris." }
-            ],
-        "stop_reason": "end_turn",
-        """
+        # content is a list of blocks, e.g. [{"type": "thinking", ...},
+        # {"type": "text", "text": "Paris"}]. Only the text blocks are the answer.
         text_parts = [block.text for block in message.content if block.type == "text"]
         text = None if refusal else ("".join(text_parts) or None)
         if text is None and refusal is None:
@@ -103,20 +90,6 @@ class AnthropicConnector(ModelConnector):
                 request_id=request_id,
             )
 
-        """
-        "usage": {
-        "input_tokens": 10,
-        "output_tokens": 12,
-        "cache_creation_input_tokens": 0,
-        "cache_read_input_tokens": 0,
-        "cache_creation": {
-            "ephemeral_5m_input_tokens": 0,
-            "ephemeral_1h_input_tokens": 0
-        },
-        "server_tool_use": null,
-        "service_tier": "standard"
-        }
-        """
         usage = message.usage
         return ModelResponse(
             text=text,
