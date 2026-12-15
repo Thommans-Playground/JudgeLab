@@ -54,6 +54,12 @@ Things noticed but deliberately left for later.
 
 Newest first. What I did, what clicked, what was hard.
 
+### 2026-12-16
+
+- **Did:** typed the first 4.10 test for the Claude connector (44 tests pass). Tutor at 07:26: Go, review 2026-12-17.
+- **Clicked:** 07:26 the test proves more than skipped thinking: the answer and the facts about where it came from, including that it was not cut off.
+- **Hard:** 07:26 naming the failing assert and the two values it compares.
+
 ### 2026-12-02
 
 - **Did:** typed 3.8 exports and all five 3.9 fake tests (AC-001-10, 34 tests pass, UC-001 10/22). Tutor on 3.9 at 07:31: Go, review 2026-12-03. A short morning: the 3.7 review and the older backlog are still due.
