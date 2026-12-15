@@ -59,6 +59,8 @@ Newest first. What I did, what clicked, what was hard.
 - **Did:** typed the first 4.10 test for the Claude connector (44 tests pass). Tutor at 07:26: Go, review 2026-12-17.
 - **Clicked:** 07:26 the test proves more than skipped thinking: the answer and the facts about where it came from, including that it was not cut off.
 - **Hard:** 07:26 naming the failing assert and the two values it compares.
+- **Later:** typed the truncation test (AC-001-11 passes for Claude). Tutor at 07:40: No-go, review 2026-12-17. Predicted the failing run correctly; truncated vs refused is still mixed up.
+- **Cleared:** 07:47 retried the truncation check: Go. `truncated` says whether the answer is whole, `finish_reason` says why not, and a refusal is the model declining.
 
 ### 2026-12-02
 
