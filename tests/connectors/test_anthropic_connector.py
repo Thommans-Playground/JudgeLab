@@ -76,3 +76,10 @@ def test_returns_text_skipping_thinking_blocks(connect):
         5,
     )
     assert (response.request_id) == ("req_anth_1")
+
+
+@pytest.mark.acceptance("AC-001-11")
+@pytest.mark.parametrize("stop", ["max_tokens", "model_context_window_exceeded"])
+def test_length_limits_are_truncated(connect, stop):
+    response = connect(server(body=message(text("Par"), stop=stop))).generate("hi")
+    assert (response.text, response.finish_reason, response.truncated) == ("Par", stop, True)
