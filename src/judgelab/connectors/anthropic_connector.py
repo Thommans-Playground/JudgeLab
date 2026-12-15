@@ -64,6 +64,7 @@ class AnthropicConnector(ModelConnector):
             raise translate_error(e) from e
         latency_ms = (time.perf_counter() - start) * 1000
 
+        # Check if it a instance of reply from Claude
         if not isinstance(message, Message):
             raise ConnectorResponseError(
                 f"expected a chat completion, got {type(message).__name__}"
@@ -71,6 +72,13 @@ class AnthropicConnector(ModelConnector):
 
         request_id = message._request_id
 
+        """
+        "model": "claude-sonnet-5-5",
+        "content": [],
+        "stop_reason": "refusal",
+        "stop_details": { "type": "refusal", "explanation": "..." },
+        "usage": { "input_tokens": 20, "output_tokens": 1 }
+        """
         # check for refusal
         refusal = None
 
@@ -78,15 +86,47 @@ class AnthropicConnector(ModelConnector):
             details = message.stop_details
             refusal = (details.explanation if details else None) or "the model declines to answer"
 
+        """
+        "model": "claude-sonnet-5-5",
+        "content": [
+            { "type": "thinking", "thinking": "", "signature": "EqQB..." },
+            { "type": "text", "text": "The capital of France " },
+            { "type": "text", "text": "is Paris." }
+            ],
+        "stop_reason": "end_turn",
+        """
+        text_parts = [block.text for block in message.content if block.type == "text"]
+        text = None if refusal else ("".join(text_parts) or None)
+        if text is None and refusal is None:
+            raise ConnectorResponseError(
+                f"response has no text and no refusal (stop_reason={message.stop_reason})",
+                request_id=request_id,
+            )
+
+        """
+        "usage": {
+        "input_tokens": 10,
+        "output_tokens": 12,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard"
+        }
+        """
+        usage = message.usage
         return ModelResponse(
-            text="",
+            text=text,
             refusal=refusal,
             requested_model=self.model,
             served_model=message.model,
             finish_reason=message.stop_reason or "unknown",
-            truncated="",
-            prompt_tokens="",
-            completion_tokens="",
+            truncated=message.stop_reason in ("max_tokens", "model_context_window_exceeded"),
+            prompt_tokens=usage.input_tokens if usage else None,
+            completion_tokens=usage.output_tokens if usage else None,
             request_id=request_id,
             latency_ms=latency_ms,
         )
